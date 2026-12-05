@@ -183,3 +183,19 @@ MySQL database configuration, schema, and SQL scripts will be added during the d
 ---
 
 _RoomWatch – Making campus computer laboratory reservations easier, smarter, and more accessible._
+
+---
+
+## Member Contributions
+
+Each group member contributes to the RoomWatch project through development, database management, testing, and documentation.
+
+| Member                | Contribution                           | Commit Status |
+| --------------------- | -------------------------------------- | ------------- |
+| Jahred Inguito        | Project setup and README documentation | Completed     |
+| Xyril Xian Ogario     | To be updated                          | Pending       |
+| Lester Batucan        | To be updated                          | Pending       |
+| Edgil Manjac          | To be updated                          | Pending       |
+| Kent Ivan Lubas       | Database Tables Setup                  | Completed     |
+| Alix Supangan         | To be updated                          | Pending       |
+| Mary Antonette Quiros | To be updated                          | Pending       |

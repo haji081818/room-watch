@@ -33,7 +33,6 @@
 .results-head { display: flex; justify-content: space-between; align-items: center; margin: 2.2rem 0 1rem; }
 .results-head h2 { font-size: 1.33rem; margin: 0; }
 .result { display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; margin-bottom: 1.1rem; }
-.result.top { border-color: var(--teal); }
 .result .btn { min-width: 11rem; }
 .result-title { display: flex; align-items: center; gap: .7rem; font-family: var(--display); font-weight: 700; font-size: 1.33rem; }
 .meta { color: var(--muted); margin: .55rem 0; }
@@ -96,3 +95,12 @@
 .request-tile.cancelled { border-color: var(--red); }
 .request-tile.leaving { opacity: 0; transform: scale(.97); }
 .tile-actions { margin-top: 1.1rem; }
+
+/* Find a lab animations */
+@keyframes appear { from { opacity: 0; transform: translateY(8px) scale(.97); } to { opacity: 1; transform: none; } }
+.appear { animation: appear .4s ease both; animation-delay: calc(var(--i, 0) * 90ms); }
+.results { transition: opacity .35s, transform .35s; }
+.results.leaving { opacity: 0; transform: scale(.98); }
+.result { transition: border-color .15s; }
+.result.confirmed { border-color: var(--teal); }
+@media (prefers-reduced-motion: reduce) { .appear { animation: none; } .results, .request-tile { transition: none; } }

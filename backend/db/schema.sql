@@ -19,16 +19,20 @@ CREATE TABLE IF NOT EXISTS rooms (
 
 -- Weekly class schedule. day_of_week: 1 = Monday ... 7 = Sunday
 CREATE TABLE IF NOT EXISTS class_schedules (
-  schedule_id INT AUTO_INCREMENT PRIMARY KEY,
-  room_id     INT NOT NULL,
-  section     VARCHAR(50) NOT NULL,
-  day_of_week TINYINT NOT NULL,
-  start_time  TIME NOT NULL,
-  end_time    TIME NOT NULL,
+  schedule_id   INT AUTO_INCREMENT PRIMARY KEY,
+  room_id       INT NOT NULL,
+  section       VARCHAR(50) NOT NULL,
+  student_count INT NOT NULL,
+  day_of_week   TINYINT NOT NULL,
+  start_time    TIME NOT NULL,
+  end_time      TIME NOT NULL,
+  semester      VARCHAR(20) NOT NULL,
+  school_year   VARCHAR(9) NOT NULL,
   FOREIGN KEY (room_id) REFERENCES rooms(room_id) ON DELETE CASCADE,
+  CHECK (student_count > 0),
   CHECK (day_of_week BETWEEN 1 AND 7),
   CHECK (end_time > start_time),
-  INDEX idx_sched (room_id, day_of_week)
+  INDEX idx_sched (room_id, school_year, semester, day_of_week)
 );
 
 CREATE TABLE IF NOT EXISTS reservations (

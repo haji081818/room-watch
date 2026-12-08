@@ -22,3 +22,43 @@ export const todayISO = () => {
 }
 
 export const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1)
+
+export function scrollToElement(target, offset = 24, onComplete) {
+  if (!target) {
+    onComplete?.()
+    return () => {}
+  }
+
+  const startY = window.scrollY
+  const targetY = Math.max(
+    0,
+    startY + target.getBoundingClientRect().top - offset,
+  )
+  const distance = targetY - startY
+  const reducedMotion = window.matchMedia(
+    '(prefers-reduced-motion: reduce)',
+  ).matches
+
+  if (reducedMotion) {
+    window.scrollTo(0, targetY)
+    onComplete?.()
+    return () => {}
+  }
+
+  const duration = 500
+  const startTime = performance.now()
+  let frame = 0
+  const animate = (time) => {
+    const progress = Math.min((time - startTime) / duration, 1)
+    const eased =
+      progress < 0.5
+        ? 4 * progress * progress * progress
+        : 1 - Math.pow(-2 * progress + 2, 3) / 2
+    window.scrollTo(0, startY + distance * eased)
+    if (progress < 1) frame = requestAnimationFrame(animate)
+    else onComplete?.()
+  }
+
+  frame = requestAnimationFrame(animate)
+  return () => cancelAnimationFrame(frame)
+}

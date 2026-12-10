@@ -11,7 +11,7 @@ const pool = mysql.createPool({
   port: Number(process.env.DB_PORT || 3306),
   user: process.env.DB_USER || "root",
   password: process.env.DB_PASSWORD || "",
-  database: process.env.DB_NAME || "roomwatch",
+  database: process.env.DB_NAME || "roomwatchdb",
   allowPublicKeyRetrieval: true,
   waitForConnections: true,
   connectionLimit: 10,
@@ -20,8 +20,8 @@ const pool = mysql.createPool({
 
 const sessions = new Map();
 const cancelledReservations = new Set();
-const roomStatuses = new Map();
 const scheduleInstructors = new Map();
+let insightCache = { expiresAt: 0, text: "" };
 const timeValue = (value) => {
   const [hours, minutes] = String(value).split(":").map(Number);
   return hours * 60 + minutes;
@@ -42,6 +42,11 @@ const today = () => {
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
   return `${date.getFullYear()}-${month}-${day}`;
+};
+const startTimeHasPassed = (date, start) => {
+  if (date !== today()) return false;
+  const now = new Date();
+  return start <= now.getHours() * 60 + now.getMinutes();
 };
 const makePassword = (password) => {
   const salt = crypto.randomBytes(16).toString("hex");
@@ -94,32 +99,26 @@ const route = (handler) => (req, res, next) =>
 
 async function listRooms() {
   const [rows] = await pool.query(
-    "SELECT room_id AS id, room_number AS name, seats, computers FROM rooms ORDER BY room_number",
+    "SELECT room_id AS id, room_number AS name, seats, computers, status FROM rooms ORDER BY room_number",
   );
-  return rows.map((room) => ({
-    ...room,
-    status: roomStatuses.get(room.id) || "active",
-  }));
+  return rows;
 }
 
-async function blocksFor(roomId, date, skipReservationId = 0, includePending = true) {
+async function blocksFor(roomId, date, skipReservationId = 0) {
   const day = dayNumber(date);
-  const reservationStatuses = includePending
-    ? "('pending', 'approved')"
-    : "('approved')";
   const [classes] = await pool.execute(
     "SELECT start_time AS startTime, end_time AS endTime, section AS subject FROM class_schedules WHERE room_id = ? AND day_of_week = ? ORDER BY start_time",
     [roomId, day],
   );
   const [reservations] = await pool.execute(
-    `SELECT start_time AS startTime, end_time AS endTime, status FROM reservations WHERE room_id = ? AND request_date = ? AND status IN ${reservationStatuses} AND reserve_id <> ? ORDER BY start_time`,
+    "SELECT r.start_time AS startTime, r.end_time AS endTime, r.status, u.full_name AS requesterName, r.purpose FROM reservations r JOIN users u ON u.user_id = r.user_id WHERE r.room_id = ? AND r.request_date = ? AND r.status IN ('pending', 'approved') AND r.reserve_id <> ? ORDER BY r.start_time",
     [roomId, date, skipReservationId],
   );
   return [
     ...classes.map((item) => ({ ...item, state: "inuse" })),
     ...reservations.map((item) => ({
       ...item,
-      state: item.status === "approved" ? "reserved" : "inuse",
+      state: item.status === "approved" ? "reserved" : "pending",
     })),
   ].sort((a, b) => timeValue(a.startTime) - timeValue(b.startTime));
 }
@@ -132,20 +131,24 @@ function hasOverlap(blocks, start, end) {
 }
 
 async function roomAvailability(room, date) {
-  const blocks = await blocksFor(room.id, date, 0, false);
+  const blocks = await blocksFor(room.id, date);
   const opening = 7 * 60;
   const closing = 19 * 60;
   const isToday = date === today();
   const clock = new Date();
   const now = isToday
-    ? Math.max(opening, Math.min(clock.getHours() * 60 + clock.getMinutes(), closing))
+    ? Math.max(
+        opening,
+        Math.min(clock.getHours() * 60 + clock.getMinutes(), closing),
+      )
     : opening;
   const active = blocks.find(
     (block) =>
       timeValue(block.startTime) <= now && timeValue(block.endTime) > now,
   );
+  const activeState = active?.state === "reserved" ? "inuse" : active?.state;
   const state =
-    room.status === "maintenance" ? "maintenance" : active?.state || "free";
+    room.status === "maintenance" ? "maintenance" : activeState || "free";
   let nextOpen = now;
   for (const block of blocks) {
     const start = Math.max(opening, timeValue(block.startTime));
@@ -159,6 +162,28 @@ async function roomAvailability(room, date) {
       timeValue(block.startTime) >= nextOpen &&
       timeValue(block.startTime) < closing,
   );
+  const badgeState =
+    state === "free" && ["pending", "reserved"].includes(nextBlock?.state)
+      ? nextBlock.state
+      : state;
+  const nextBlockLabel =
+    nextBlock?.state === "reserved"
+      ? "Reserved"
+      : nextBlock?.state === "pending"
+        ? "Pending approval"
+        : "In use";
+  const nextBlockDetails =
+    nextBlock && state !== "maintenance"
+      ? {
+          state: nextBlock.state,
+          label: nextBlockLabel,
+          start: readableTime(timeValue(nextBlock.startTime)),
+          end: readableTime(timeValue(nextBlock.endTime)),
+        }
+      : null;
+  const nextBlockNote = nextBlockDetails
+    ? `${nextBlockDetails.label} ${nextBlockDetails.start} to ${nextBlockDetails.end}`
+    : null;
   const timeline = [];
   let cursor = opening;
   for (const block of blocks) {
@@ -166,36 +191,74 @@ async function roomAvailability(room, date) {
     const end = Math.min(closing, timeValue(block.endTime));
     if (start > cursor)
       timeline.push({ start: cursor, end: start, state: "free" });
-    if (end > start) timeline.push({ start, end, state: block.state });
+    if (end > start)
+      timeline.push({
+        start,
+        end,
+        state: block.state,
+        ...(block.state === "reserved" && {
+          requesterName: block.requesterName,
+          purpose: block.purpose,
+        }),
+      });
     cursor = Math.max(cursor, end);
   }
   if (cursor < closing)
     timeline.push({ start: cursor, end: closing, state: "free" });
   const label =
     state === "free"
-      ? isToday ? "Free now" : "Free at opening"
+      ? badgeState === "pending"
+        ? "Pending later"
+        : badgeState === "reserved"
+          ? "Reserved"
+          : isToday
+            ? "Free now"
+            : "Free at opening"
       : state === "reserved"
-        ? isToday ? "Reserved now" : "Reserved at opening"
-        : state === "maintenance"
-          ? "Under maintenance"
-          : isToday ? "In use now" : "In use at opening";
-  const note =
+        ? isToday
+          ? "Reserved now"
+          : "Reserved at opening"
+        : state === "pending"
+          ? isToday
+            ? "Pending approval now"
+            : "Pending approval at opening"
+          : state === "maintenance"
+            ? "Under maintenance"
+            : isToday
+              ? "In use now"
+              : "In use at opening";
+  const noteLead =
     state === "maintenance"
       ? "Unavailable while this lab is under maintenance"
       : state === "free"
-        ? nextBlock
-          ? `Free until ${readableTime(timeValue(nextBlock.startTime))}`
-          : "Free for the rest of the day"
+        ? isToday
+          ? "Free now"
+          : "Free at opening"
         : nextOpen < closing
           ? nextBlock
             ? `Available ${readableTime(nextOpen)} to ${readableTime(timeValue(nextBlock.startTime))}`
             : `Available ${readableTime(nextOpen)} to ${readableTime(closing)}`
           : "No more openings today";
+  const note =
+    state === "maintenance"
+      ? noteLead
+      : state === "free"
+        ? nextBlockNote
+          ? `${noteLead} · Next: ${nextBlockNote}`
+          : isToday
+            ? "Free for the rest of the day"
+            : "Free at opening"
+        : nextOpen < closing && nextBlockNote
+          ? `${noteLead} · Next: ${nextBlockNote}`
+          : noteLead;
   return {
     ...room,
     state,
+    badgeState,
     badge: label,
     note,
+    noteLead,
+    nextBlock: nextBlockDetails,
     nextAvailableAt: nextOpen < closing ? minutesToTime(nextOpen) : null,
     timeline,
   };
@@ -205,9 +268,14 @@ async function seedDatabase() {
   const [userRows] = await pool.query("SELECT COUNT(*) AS total FROM users");
   if (userRows[0].total === 0) {
     const demos = [
-      ["Alex Faculty", "faculty1@roomwatch.test", "faculty123", "faculty"],
-      ["Sam Student", "student@roomwatch.test", "student123", "student"],
-      ["Casey Staff", "staff@roomwatch.test", "staff123", "staff"],
+      [
+        "Charlie Shane Rivera",
+        "faculty1@roomwatch.test",
+        "faculty123",
+        "faculty",
+      ],
+      ["Rica Leonor", "student@roomwatch.test", "student123", "student"],
+      ["Yeki Staff", "staff@roomwatch.test", "staff123", "staff"],
     ];
     for (const [name, email, password, role] of demos) {
       await pool.execute(
@@ -216,6 +284,10 @@ async function seedDatabase() {
       );
     }
   }
+  await pool.execute(
+    "UPDATE users SET full_name = ? WHERE email = ? AND role = 'faculty'",
+    ["Charlie Shane Rivera", "faculty1@roomwatch.test"],
+  );
   const [roomRows] = await pool.query("SELECT COUNT(*) AS total FROM rooms");
   if (roomRows[0].total === 0) {
     const rooms = [
@@ -277,14 +349,26 @@ app.post(
       .toLowerCase();
     const password = String(req.body.password || "");
     const [rows] = await pool.execute(
-      "SELECT user_id, full_name, email, password_hash, role FROM users WHERE email = ?",
+      "SELECT user_id, full_name, email, password_hash, role, is_active FROM users WHERE email = ?",
       [email],
     );
     const user = rows[0];
-    if (!user || !checkPassword(password, user.password_hash))
+    if (
+      !user ||
+      !user.is_active ||
+      !checkPassword(password, user.password_hash)
+    )
       throw fail(401, "Email or password is incorrect.");
     const token = crypto.randomBytes(32).toString("hex");
     sessions.set(token, publicUser(user));
+    const [activeRows] = await pool.execute(
+      "SELECT is_active FROM users WHERE user_id = ?",
+      [user.user_id],
+    );
+    if (!activeRows[0]?.is_active) {
+      sessions.delete(token);
+      throw fail(401, "Email or password is incorrect.");
+    }
     res.json({ token, user: publicUser(user) });
   }),
 );
@@ -296,6 +380,51 @@ app.post("/api/auth/logout", requireUser, (req, res) => {
   sessions.delete(req.token);
   res.json({ ok: true });
 });
+
+app.get(
+  "/api/staff/accounts",
+  requireStaff,
+  route(async (req, res) => {
+    const [accounts] = await pool.query(
+      "SELECT user_id AS id, full_name AS name, email, role, is_active AS active FROM users ORDER BY full_name, email",
+    );
+    res.json({
+      accounts: accounts.map((account) => ({
+        ...account,
+        active: Boolean(account.active),
+      })),
+    });
+  }),
+);
+
+app.put(
+  "/api/staff/accounts/:id/deactivate",
+  requireStaff,
+  route(async (req, res) => {
+    const accountId = Number(req.params.id);
+    if (!Number.isInteger(accountId) || accountId < 1)
+      throw fail(400, "Choose a valid account.");
+    if (accountId === req.user.id)
+      throw fail(400, "You cannot deactivate your own account.");
+
+    const [result] = await pool.execute(
+      "UPDATE users SET is_active = 0 WHERE user_id = ? AND is_active = 1",
+      [accountId],
+    );
+    if (!result.affectedRows) {
+      const [accounts] = await pool.execute(
+        "SELECT user_id FROM users WHERE user_id = ?",
+        [accountId],
+      );
+      if (!accounts.length) throw fail(404, "Account was not found.");
+    }
+
+    for (const [token, session] of sessions) {
+      if (session.id === accountId) sessions.delete(token);
+    }
+    res.json({ ok: true, active: false });
+  }),
+);
 
 app.get(
   "/api/rooms",
@@ -319,9 +448,29 @@ app.get(
       throw fail(400, "Choose a valid date.");
     if (date < today()) throw fail(400, "Choose today or a future date.");
     const rooms = await listRooms();
+    const [upcomingRows] = await pool.execute(
+      "SELECT room_id AS roomId, request_date AS date, start_time AS startTime, end_time AS endTime, status FROM reservations WHERE request_date > ? AND status IN ('pending', 'approved') ORDER BY request_date, start_time",
+      [date],
+    );
+    const upcomingByRoom = new Map();
+    for (const reservation of upcomingRows) {
+      if (upcomingByRoom.has(reservation.roomId)) continue;
+      upcomingByRoom.set(reservation.roomId, {
+        date: String(reservation.date).slice(0, 10),
+        start: readableTime(timeValue(reservation.startTime)),
+        end: readableTime(timeValue(reservation.endTime)),
+        status: reservation.status,
+      });
+    }
+    const availability = await Promise.all(
+      rooms.map((room) => roomAvailability(room, date)),
+    );
     res.json({
       date,
-      rooms: await Promise.all(rooms.map((room) => roomAvailability(room, date))),
+      rooms: availability.map((room) => ({
+        ...room,
+        nextUpcomingReservation: upcomingByRoom.get(room.id) || null,
+      })),
     });
   }),
 );
@@ -349,6 +498,11 @@ app.post(
       );
     }
     if (date < today()) throw fail(400, "Choose today or a future date.");
+    if (startTimeHasPassed(date, start))
+      throw fail(
+        400,
+        "This start time has already passed. Choose a future time.",
+      );
     const rooms = await listRooms();
     const options = [];
     for (const room of rooms) {
@@ -386,6 +540,9 @@ app.post(
     const start = timeValue(req.body.start);
     const end = timeValue(req.body.end);
     const students = Number(req.body.students);
+    const purpose = String(req.body.purpose || "")
+      .trim()
+      .replace(/\p{L}/u, (letter) => letter.toUpperCase());
     if (
       !roomId ||
       !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
@@ -394,16 +551,26 @@ app.post(
       end <= start ||
       start < 420 ||
       end > 1140 ||
-      students < 1
+      students < 1 ||
+      !purpose ||
+      purpose.length > 120
     )
-      throw fail(400, "Enter a valid reservation date and time.");
+      throw fail(
+        400,
+        "Enter a valid reservation date, time, and purpose of 1 to 120 characters.",
+      );
     if (date < today()) throw fail(400, "Choose today or a future date.");
+    if (startTimeHasPassed(date, start))
+      throw fail(
+        400,
+        "This start time has already passed. Choose a future time.",
+      );
     const [roomRows] = await pool.execute(
-      "SELECT room_id AS id, seats, computers FROM rooms WHERE room_id = ?",
+      "SELECT room_id AS id, seats, computers, status FROM rooms WHERE room_id = ?",
       [roomId],
     );
     const room = roomRows[0];
-    if (!room || (roomStatuses.get(roomId) || "active") !== "active")
+    if (!room || room.status !== "active")
       throw fail(400, "This lab is not available for requests.");
     if (students > room.seats || students > room.computers)
       throw fail(400, "This lab does not have enough seats or computers.");
@@ -414,7 +581,7 @@ app.post(
         "This lab was just booked for part of that time. Search again to see current availability.",
       );
     const [result] = await pool.execute(
-      "INSERT INTO reservations (user_id, room_id, request_date, start_time, end_time, student_count, status) VALUES (?, ?, ?, ?, ?, ?, ?)",
+      "INSERT INTO reservations (user_id, room_id, request_date, start_time, end_time, student_count, purpose, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
       [
         req.user.id,
         roomId,
@@ -422,6 +589,7 @@ app.post(
         req.body.start,
         req.body.end,
         students,
+        purpose,
         "pending",
       ],
     );
@@ -429,7 +597,7 @@ app.post(
   }),
 );
 
-const reservationSelect = `SELECT r.reserve_id AS id, u.full_name AS userName, rm.room_number AS roomName, r.request_date AS date, r.start_time AS startTime, r.end_time AS endTime, r.student_count AS students, 'Computer Lab' AS classType, r.status FROM reservations r JOIN users u ON u.user_id = r.user_id JOIN rooms rm ON rm.room_id = r.room_id`;
+const reservationSelect = `SELECT r.reserve_id AS id, u.full_name AS userName, rm.room_number AS roomName, r.request_date AS date, r.start_time AS startTime, r.end_time AS endTime, r.student_count AS students, r.purpose, r.decline_reason AS declineReason, 'Computer Lab' AS classType, r.status FROM reservations r JOIN users u ON u.user_id = r.user_id JOIN rooms rm ON rm.room_id = r.room_id`;
 
 app.get(
   "/api/reservations/mine",
@@ -506,6 +674,123 @@ app.delete(
   }),
 );
 
+app.delete(
+  "/api/staff/reservations/:id",
+  requireStaff,
+  route(async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id < 1)
+      throw fail(400, "Choose a valid reservation.");
+    const [result] = await pool.execute(
+      "DELETE FROM reservations WHERE reserve_id = ?",
+      [id],
+    );
+    if (!result.affectedRows)
+      throw fail(404, "That reservation could not be found.");
+    cancelledReservations.delete(id);
+    res.json({ ok: true });
+  }),
+);
+
+async function reviewReservation(id, reviewerId, status, reason = "") {
+  const declineReason =
+    status === "declined" ? String(reason ?? "").trim() : null;
+  if (status === "declined" && !declineReason)
+    throw fail(400, "Provide a reason before declining this request.");
+  if (declineReason && declineReason.length > 500)
+    throw fail(400, "The decline reason must be 500 characters or fewer.");
+
+  const connection = await pool.getConnection();
+  let transactionStarted = false;
+  try {
+    await connection.beginTransaction();
+    transactionStarted = true;
+    const [rows] = await connection.execute(
+      "SELECT reserve_id, room_id, request_date, start_time, end_time, status FROM reservations WHERE reserve_id = ? FOR UPDATE",
+      [id],
+    );
+    const reservation = rows[0];
+    if (!reservation || reservation.status !== "pending")
+      throw fail(400, "This request is no longer pending.");
+
+    if (status === "approved") {
+      const [roomRows] = await connection.execute(
+        "SELECT status FROM rooms WHERE room_id = ? FOR UPDATE",
+        [reservation.room_id],
+      );
+      if (!roomRows.length) throw fail(400, "This lab is no longer available.");
+      if (roomRows[0].status !== "active")
+        throw fail(400, "This lab is under maintenance.");
+
+      const [classes] = await connection.execute(
+        "SELECT start_time AS startTime, end_time AS endTime FROM class_schedules WHERE room_id = ? AND day_of_week = ? AND start_time < ? AND end_time > ?",
+        [
+          reservation.room_id,
+          dayNumber(String(reservation.request_date).slice(0, 10)),
+          reservation.end_time,
+          reservation.start_time,
+        ],
+      );
+      const [bookings] = await connection.execute(
+        "SELECT reserve_id FROM reservations WHERE room_id = ? AND request_date = ? AND status = 'approved' AND reserve_id <> ? AND start_time < ? AND end_time > ?",
+        [
+          reservation.room_id,
+          reservation.request_date,
+          reservation.reserve_id,
+          reservation.end_time,
+          reservation.start_time,
+        ],
+      );
+      if (classes.length || bookings.length)
+        throw fail(
+          400,
+          "This request conflicts with another approved reservation or class.",
+        );
+    }
+
+    await connection.execute(
+      "UPDATE reservations SET status = ?, reviewed_by = ?, reviewed_at = CURRENT_TIMESTAMP, decline_reason = ? WHERE reserve_id = ?",
+      [status, reviewerId, declineReason, reservation.reserve_id],
+    );
+    await connection.commit();
+    transactionStarted = false;
+  } catch (error) {
+    if (transactionStarted) {
+      try {
+        await connection.rollback();
+      } catch (rollbackError) {
+        console.error("Could not roll back reservation review.", rollbackError);
+      }
+    }
+    throw error;
+  } finally {
+    connection.release();
+  }
+}
+
+app.put(
+  "/api/bookings/:id/approve",
+  requireStaff,
+  route(async (req, res) => {
+    await reviewReservation(req.params.id, req.user.id, "approved");
+    res.json({ ok: true, status: "approved" });
+  }),
+);
+
+app.put(
+  "/api/bookings/:id/decline",
+  requireStaff,
+  route(async (req, res) => {
+    await reviewReservation(
+      req.params.id,
+      req.user.id,
+      "declined",
+      req.body?.reason,
+    );
+    res.json({ ok: true, status: "declined" });
+  }),
+);
+
 app.patch(
   "/api/reservations/:id/decision",
   requireStaff,
@@ -513,37 +798,11 @@ app.patch(
     const status = String(req.body.status || "");
     if (!["approved", "declined"].includes(status))
       throw fail(400, "Choose approve or decline.");
-    const [rows] = await pool.execute(
-      "SELECT reserve_id, room_id, request_date, start_time, end_time, status FROM reservations WHERE reserve_id = ?",
-      [req.params.id],
-    );
-    const reservation = rows[0];
-    if (!reservation || reservation.status !== "pending")
-      throw fail(404, "This request is no longer pending.");
-    if (status === "approved") {
-      const blocks = await blocksFor(
-        reservation.room_id,
-        reservation.request_date,
-        reservation.reserve_id,
-      );
-      const ownStart = timeValue(reservation.start_time);
-      const ownEnd = timeValue(reservation.end_time);
-      const [classes] = await pool.execute(
-        "SELECT start_time AS startTime, end_time AS endTime FROM class_schedules WHERE room_id = ? AND day_of_week = ?",
-        [reservation.room_id, dayNumber(reservation.request_date)],
-      );
-      if (
-        hasOverlap(blocks, ownStart, ownEnd) ||
-        hasOverlap(classes, ownStart, ownEnd)
-      )
-        throw fail(
-          409,
-          "This request conflicts with another booking or class.",
-        );
-    }
-    await pool.execute(
-      "UPDATE reservations SET status = ? WHERE reserve_id = ?",
-      [status, req.params.id],
+    await reviewReservation(
+      req.params.id,
+      req.user.id,
+      status,
+      req.body.reason,
     );
     res.json({ ok: true, status });
   }),
@@ -670,6 +929,34 @@ app.delete(
   }),
 );
 
+async function setRoomStatus(roomId, status) {
+  const [result] = await pool.execute(
+    "UPDATE rooms SET status = ? WHERE room_id = ?",
+    [status, roomId],
+  );
+  if (!result.affectedRows) {
+    const [rows] = await pool.execute(
+      "SELECT room_id FROM rooms WHERE room_id = ?",
+      [roomId],
+    );
+    if (!rows.length) throw fail(404, "Lab was not found.");
+  }
+}
+
+app.put(
+  "/api/rooms/:id/maintenance",
+  requireStaff,
+  route(async (req, res) => {
+    if (typeof req.body.closed !== "boolean")
+      throw fail(400, "Choose whether the lab is closed for maintenance.");
+    await setRoomStatus(
+      req.params.id,
+      req.body.closed ? "maintenance" : "active",
+    );
+    res.json({ ok: true });
+  }),
+);
+
 app.patch(
   "/api/rooms/:id",
   requireStaff,
@@ -677,13 +964,158 @@ app.patch(
     const status = String(req.body.status || "");
     if (!["active", "maintenance"].includes(status))
       throw fail(400, "Choose active or maintenance.");
-    const [rows] = await pool.execute(
-      "SELECT room_id FROM rooms WHERE room_id = ?",
-      [req.params.id],
-    );
-    if (!rows.length) throw fail(404, "Lab was not found.");
-    roomStatuses.set(Number(req.params.id), status);
+    await setRoomStatus(req.params.id, status);
     res.json({ ok: true });
+  }),
+);
+
+async function staffDashboardSnapshot() {
+  const date = today();
+  const day = dayNumber(date);
+  const rooms = await listRooms();
+  const labs = await Promise.all(
+    rooms.map((room) => roomAvailability(room, date)),
+  );
+  const openLabs = rooms.filter((room) => room.status === "active").length;
+  const [
+    [pendingRows],
+    [approvedRows],
+    [classHoursRows],
+    [reservationHoursRows],
+    [hourRows],
+    [upcoming],
+  ] = await Promise.all([
+    pool.execute(
+      "SELECT COUNT(*) AS total FROM reservations WHERE status = 'pending'",
+    ),
+    pool.execute(
+      "SELECT COUNT(*) AS total FROM reservations WHERE status = 'approved' AND DATE(reviewed_at) = ?",
+      [date],
+    ),
+    pool.execute(
+      "SELECT COALESCE(SUM(TIME_TO_SEC(TIMEDIFF(LEAST(cs.end_time, '19:00:00'), GREATEST(cs.start_time, '07:00:00'))) / 3600), 0) AS hours FROM class_schedules cs JOIN rooms rm ON rm.room_id = cs.room_id WHERE cs.day_of_week = ? AND rm.status = 'active' AND cs.start_time < '19:00:00' AND cs.end_time > '07:00:00'",
+      [day],
+    ),
+    pool.execute(
+      "SELECT COALESCE(SUM(TIME_TO_SEC(TIMEDIFF(LEAST(r.end_time, '19:00:00'), GREATEST(r.start_time, '07:00:00'))) / 3600), 0) AS hours FROM reservations r JOIN rooms rm ON rm.room_id = r.room_id WHERE r.status = 'approved' AND r.request_date = ? AND rm.status = 'active' AND r.start_time < '19:00:00' AND r.end_time > '07:00:00'",
+      [date],
+    ),
+    pool.execute(
+      "SELECT hour, SUM(value) AS value FROM (SELECT HOUR(start_time) AS hour, COUNT(*) AS value FROM class_schedules WHERE day_of_week = ? GROUP BY HOUR(start_time) UNION ALL SELECT HOUR(start_time) AS hour, COUNT(*) AS value FROM reservations WHERE status = 'approved' AND request_date = ? GROUP BY HOUR(start_time)) AS starts GROUP BY hour ORDER BY hour",
+      [day, date],
+    ),
+    pool.execute(
+      `${reservationSelect} WHERE r.status = 'approved' AND r.request_date >= ? ORDER BY r.request_date, r.start_time LIMIT 8`,
+      [date],
+    ),
+  ]);
+  const busiestHours = Array.from({ length: 12 }, (_, index) => {
+    const hour = index + 7;
+    const value = hourRows.find((row) => Number(row.hour) === hour)?.value || 0;
+    return { hour, value: Number(value) };
+  });
+  const usedHours =
+    Number(classHoursRows[0].hours) + Number(reservationHoursRows[0].hours);
+  const utilizationToday = openLabs
+    ? Math.round((usedHours / (12 * openLabs)) * 100)
+    : 0;
+  return {
+    stats: {
+      pending: Number(pendingRows[0].total),
+      approvedToday: Number(approvedRows[0].total),
+      busyNow: labs.filter((lab) =>
+        ["inuse", "reserved", "pending"].includes(lab.state),
+      ).length,
+      openLabs,
+      utilizationToday,
+    },
+    busiestHours,
+    upcoming,
+    labs,
+  };
+}
+
+app.get(
+  "/api/staff/overview",
+  requireStaff,
+  route(async (req, res) => res.json(await staffDashboardSnapshot())),
+);
+
+app.get(
+  "/api/staff/requests/pending",
+  requireStaff,
+  route(async (req, res) => {
+    const [reservations] = await pool.execute(
+      `SELECT r.reserve_id AS id, u.full_name AS userName, rm.room_number AS roomName, r.request_date AS date, r.start_time AS startTime, r.end_time AS endTime, r.student_count AS students, r.purpose, r.status, (EXISTS (SELECT 1 FROM class_schedules cs WHERE cs.room_id = r.room_id AND cs.day_of_week = MOD(DAYOFWEEK(r.request_date) + 5, 7) + 1 AND cs.start_time < r.end_time AND cs.end_time > r.start_time) OR EXISTS (SELECT 1 FROM reservations other WHERE other.room_id = r.room_id AND other.request_date = r.request_date AND other.status = 'approved' AND other.reserve_id <> r.reserve_id AND other.start_time < r.end_time AND other.end_time > r.start_time)) AS has_clash FROM reservations r JOIN users u ON u.user_id = r.user_id JOIN rooms rm ON rm.room_id = r.room_id WHERE r.status = 'pending' ORDER BY r.request_date, r.start_time`,
+    );
+    res.json({
+      reservations: reservations.map((reservation) => ({
+        ...reservation,
+        has_clash: Boolean(reservation.has_clash),
+      })),
+    });
+  }),
+);
+
+app.get(
+  "/api/ai/insights",
+  requireStaff,
+  route(async (req, res) => {
+    if (insightCache.expiresAt > Date.now())
+      return res.json({ text: insightCache.text });
+
+    const apiUrl = String(process.env.AI_API_URL || "").trim();
+    const apiKey = String(process.env.AI_API_KEY || "").trim();
+    const model = String(process.env.AI_MODEL || "").trim();
+    if (!apiUrl || !model)
+      throw fail(503, "AI insights are temporarily unavailable.");
+
+    const { stats, busiestHours } = await staffDashboardSnapshot();
+    const metrics = {
+      ...stats,
+      busiestHours,
+    };
+    let response;
+    try {
+      response = await fetch(apiUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
+        },
+        body: JSON.stringify({
+          model,
+          messages: [
+            {
+              role: "system",
+              content:
+                "Write one concise, factual operations insight from the supplied aggregate lab metrics. Do not infer causes or mention people.",
+            },
+            { role: "user", content: JSON.stringify(metrics) },
+          ],
+          temperature: 0.3,
+        }),
+        signal: AbortSignal.timeout(10000),
+      });
+    } catch {
+      throw fail(503, "AI insights are temporarily unavailable.");
+    }
+
+    let result;
+    try {
+      result = await response.json();
+    } catch {
+      result = null;
+    }
+    const text = result?.choices?.[0]?.message?.content;
+    if (!response.ok || typeof text !== "string" || !text.trim())
+      throw fail(503, "AI insights are temporarily unavailable.");
+
+    insightCache = {
+      expiresAt: Date.now() + 60 * 60 * 1000,
+      text: text.trim(),
+    };
+    res.json({ text: insightCache.text });
   }),
 );
 
@@ -755,8 +1187,50 @@ app.use((err, req, res, next) => {
   });
 });
 
+async function ensureDashboardSchema() {
+  const [columns] = await pool.execute(
+    "SELECT TABLE_NAME AS tableName, COLUMN_NAME AS columnName FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND ((TABLE_NAME = 'rooms' AND COLUMN_NAME = 'status') OR (TABLE_NAME = 'reservations' AND COLUMN_NAME IN ('reviewed_by', 'reviewed_at', 'purpose', 'decline_reason')) OR (TABLE_NAME = 'users' AND COLUMN_NAME = 'is_active'))",
+  );
+  const present = new Set(
+    columns.map((column) => `${column.tableName}.${column.columnName}`),
+  );
+  if (!present.has("rooms.status"))
+    await pool.query(
+      "ALTER TABLE rooms ADD COLUMN status ENUM('active','maintenance') NOT NULL DEFAULT 'active'",
+    );
+  if (!present.has("reservations.reviewed_by"))
+    await pool.query(
+      "ALTER TABLE reservations ADD COLUMN reviewed_by INT NULL",
+    );
+  if (!present.has("reservations.reviewed_at"))
+    await pool.query(
+      "ALTER TABLE reservations ADD COLUMN reviewed_at DATETIME NULL",
+    );
+  if (!present.has("reservations.purpose"))
+    await pool.query(
+      "ALTER TABLE reservations ADD COLUMN purpose VARCHAR(120) NOT NULL DEFAULT ''",
+    );
+  if (!present.has("reservations.decline_reason"))
+    await pool.query(
+      "ALTER TABLE reservations ADD COLUMN decline_reason VARCHAR(500) NULL",
+    );
+  if (!present.has("users.is_active"))
+    await pool.query(
+      "ALTER TABLE users ADD COLUMN is_active TINYINT(1) NOT NULL DEFAULT 1",
+    );
+
+  const [reviewerForeignKeys] = await pool.execute(
+    "SELECT CONSTRAINT_NAME FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'reservations' AND COLUMN_NAME = 'reviewed_by' AND REFERENCED_TABLE_NAME = 'users'",
+  );
+  if (!reviewerForeignKeys.length)
+    await pool.query(
+      "ALTER TABLE reservations ADD CONSTRAINT fk_reservations_reviewed_by FOREIGN KEY (reviewed_by) REFERENCES users(user_id) ON DELETE SET NULL",
+    );
+}
+
 async function start() {
   await pool.query("SELECT 1");
+  await ensureDashboardSchema();
   await seedDatabase();
   app.listen(port, () =>
     console.log(`RoomWatch API is running on http://localhost:${port}`),

@@ -158,32 +158,23 @@ Open the local URL displayed in your terminal.
 
 ### 3. Set Up the Backend (Django API)
 
-The backend is a Django REST API in `backend/`. It requires Python 3.12+ and MySQL.
+Create the `roomwatchdb` database in MySQL Workbench or with `CREATE DATABASE roomwatchdb;`. Select that database and run `backend/db/schema.sql`. Then copy `backend/.env.example` to `backend/.env` and enter your local MySQL password.
 
 ```powershell
 cd backend
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+npm install
+npm run dev
 ```
 
-Create the database (for example `roomwatchdb`), then copy `backend/.env.example` to `backend/.env` and fill in your MySQL credentials and `DJANGO_SECRET_KEY` (`python -c "import secrets; print(secrets.token_urlsafe(50))"` generates one). `.env` is git-ignored — never commit it.
+The Express API runs on:
 
-```powershell
-python manage.py migrate
-python manage.py seed_demo
-python manage.py runserver
+```text
+http://localhost:3001
 ```
 
-The API runs on `http://127.0.0.1:8000`. The frontend's Vite proxy already forwards `/api` to port `8000`.
+The first backend start adds sample accounts and four computer labs when the corresponding tables are empty. In a populated database, ask staff to provide your sign-in details.
 
-Demo accounts (created by `seed_demo`, local development only):
-
-| Role | Email | Password |
-| --- | --- | --- |
-| Faculty | faculty1@roomwatch.test | faculty123 |
-| Student | student@roomwatch.test | student123 |
-| Staff | staff@roomwatch.test | staff123 |
+The existing SQL tables do not have fields for lab maintenance or reservation cancellation labels. Those labels and schedule instructor names are held in server memory and reset when the backend restarts.
 
 ---
 

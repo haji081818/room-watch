@@ -15,8 +15,24 @@ Including another URLconf
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
 from django.contrib import admin
-from django.urls import path
+from django.http import JsonResponse
+from django.urls import include, path
+
+from reservations.api.views import api_info
 
 urlpatterns = [
     path('admin/', admin.site.urls),
+    path('', api_info),
+    path('api', api_info),
+    path('api/', include('reservations.api.urls')),
 ]
+
+
+def handler404(request, exception):
+    return JsonResponse({'error': 'Not found.'}, status=404)
+
+
+def handler500(request):
+    return JsonResponse(
+        {'error': 'The server could not complete that request.'}, status=500
+    )

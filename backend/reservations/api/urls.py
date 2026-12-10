@@ -14,4 +14,9 @@ urlpatterns = [
     path('reservations/<int:reserve_id>/cancel', views.ReservationCancelView.as_view(), name='reservation-cancel'),
     path('reservations/<int:reserve_id>/decision', views.ReservationDecisionView.as_view(), name='reservation-decision'),
     path('reservations/<int:reserve_id>', views.ReservationDeleteView.as_view(), name='reservation-delete'),
+    path('schedules', views.SchedulesView.as_view(), name='schedules'),
+    path('schedules/<int:schedule_id>', views.ScheduleDetailView.as_view(), name='schedule-detail'),
+    path('rooms/<int:room_id>', views.RoomStatusView.as_view(), name='room-status'),
+    path('staff/dashboard', views.StaffDashboardView.as_view(), name='staff-dashboard'),
+    path('staff/summary', views.StaffSummaryView.as_view(), name='staff-summary'),
 ]

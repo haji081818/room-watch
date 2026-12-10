@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib.auth.hashers import check_password, make_password
 from django.db import transaction
 from django.http import JsonResponse
@@ -8,7 +9,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
-from reservations.models import Reservation, Room, User
+from reservations.models import ClassSchedule, Reservation, Room, User
 
 from .auth import issue_token
 from .exceptions import ApiError
@@ -18,6 +19,8 @@ from .serializers import (
     LoginSerializer,
     RecommendationSerializer,
     ReservationCreateSerializer,
+    RoomStatusSerializer,
+    ScheduleWriteSerializer,
 )
 from . import services
 from .timeutil import (
@@ -322,3 +325,157 @@ class ReservationDecisionView(APIView):
             reservation.save(update_fields=['status'])
 
         return Response({'ok': True, 'status': new_status})
+
+
+SCHEDULE_INPUT_ERROR = (
+    'Enter a subject and a valid class time between 7:00 AM and 7:00 PM.'
+)
+SCHEDULE_CONFLICT_ERROR = (
+    'That class overlaps an existing class or approved reservation.'
+)
+
+
+def _validated_schedule_input(request):
+    """Shared validation for POST/PUT /api/schedules. Mirrors saveSchedule()
+    in server.js: schedule fields first, then the lab choice."""
+    serializer = ScheduleWriteSerializer(data=request.data)
+    if not serializer.is_valid():
+        raise ApiError(status.HTTP_400_BAD_REQUEST, SCHEDULE_INPUT_ERROR)
+    data = serializer.validated_data
+
+    start = parse_time_to_minutes(data['startTime'])
+    end = parse_time_to_minutes(data['endTime'])
+    if (
+        start is None
+        or end is None
+        or end <= start
+        or start < BUSINESS_OPEN
+        or end > BUSINESS_CLOSE
+    ):
+        raise ApiError(status.HTTP_400_BAD_REQUEST, SCHEDULE_INPUT_ERROR)
+
+    try:
+        room_id = int(request.data.get('roomId'))
+    except (TypeError, ValueError):
+        room_id = 0
+    room = Room.objects.filter(room_id=room_id).first() if room_id else None
+    if room is None:
+        raise ApiError(status.HTTP_400_BAD_REQUEST, 'Choose a lab first.')
+
+    return room, data['day'], start, end, data['subject'].strip(), data.get(
+        'instructor', ''
+    ).strip()
+
+
+class SchedulesView(APIView):
+    permission_classes = [IsAuthenticated, IsStaffRole]
+
+    def get(self, request):
+        try:
+            room_id = int(request.query_params.get('roomId'))
+        except (TypeError, ValueError):
+            room_id = 0
+        if not room_id:
+            raise ApiError(status.HTTP_400_BAD_REQUEST, 'Choose a lab first.')
+        schedules = ClassSchedule.objects.filter(room_id=room_id).order_by(
+            'day_of_week', 'start_time'
+        )
+        return Response({
+            'schedules': [services.schedule_row(item) for item in schedules]
+        })
+
+    def post(self, request):
+        room, day, start, end, subject, instructor = _validated_schedule_input(
+            request
+        )
+        with transaction.atomic():
+            Room.objects.select_for_update().get(room_id=room.room_id)
+            if services.schedule_conflict(room, day, start, end):
+                raise ApiError(
+                    status.HTTP_409_CONFLICT, SCHEDULE_CONFLICT_ERROR
+                )
+            ClassSchedule.objects.create(
+                room=room,
+                section=subject,
+                student_count=1,
+                instructor=instructor,
+                day_of_week=day,
+                start_time=minutes_to_time_obj(start),
+                end_time=minutes_to_time_obj(end),
+                semester=settings.CURRENT_SEMESTER,
+                school_year=settings.CURRENT_SCHOOL_YEAR,
+            )
+        return Response({'ok': True})
+
+
+class ScheduleDetailView(APIView):
+    permission_classes = [IsAuthenticated, IsStaffRole]
+
+    def _get_schedule(self, schedule_id):
+        schedule = ClassSchedule.objects.filter(schedule_id=schedule_id).first()
+        if schedule is None:
+            raise ApiError(
+                status.HTTP_404_NOT_FOUND, 'Class schedule was not found.'
+            )
+        return schedule
+
+    def put(self, request, schedule_id):
+        schedule = self._get_schedule(schedule_id)
+        room, day, start, end, subject, instructor = _validated_schedule_input(
+            request
+        )
+        with transaction.atomic():
+            Room.objects.select_for_update().get(room_id=room.room_id)
+            if services.schedule_conflict(
+                room, day, start, end, exclude_id=schedule.schedule_id
+            ):
+                raise ApiError(
+                    status.HTTP_409_CONFLICT, SCHEDULE_CONFLICT_ERROR
+                )
+            schedule.room = room
+            schedule.section = subject
+            schedule.student_count = 1
+            schedule.instructor = instructor
+            schedule.day_of_week = day
+            schedule.start_time = minutes_to_time_obj(start)
+            schedule.end_time = minutes_to_time_obj(end)
+            schedule.semester = settings.CURRENT_SEMESTER
+            schedule.school_year = settings.CURRENT_SCHOOL_YEAR
+            schedule.save()
+        return Response({'ok': True})
+
+    def delete(self, request, schedule_id):
+        schedule = self._get_schedule(schedule_id)
+        schedule.delete()
+        return Response({'ok': True})
+
+
+class RoomStatusView(APIView):
+    permission_classes = [IsAuthenticated, IsStaffRole]
+
+    def patch(self, request, room_id):
+        serializer = RoomStatusSerializer(data=request.data)
+        if not serializer.is_valid():
+            raise ApiError(
+                status.HTTP_400_BAD_REQUEST, 'Choose active or maintenance.'
+            )
+        room = Room.objects.filter(room_id=room_id).first()
+        if room is None:
+            raise ApiError(status.HTTP_404_NOT_FOUND, 'Lab was not found.')
+        room.status = serializer.validated_data['status']
+        room.save(update_fields=['status'])
+        return Response({'ok': True})
+
+
+class StaffDashboardView(APIView):
+    permission_classes = [IsAuthenticated, IsStaffRole]
+
+    def get(self, request):
+        return Response(services.staff_dashboard())
+
+
+class StaffSummaryView(APIView):
+    permission_classes = [IsAuthenticated, IsStaffRole]
+
+    def get(self, request):
+        return Response(services.staff_summary())

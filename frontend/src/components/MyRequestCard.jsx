@@ -60,6 +60,10 @@ function MyRequestCard({ request, onViewDetails, onViewReason, onCancel, onDelet
         </div>
       </div>
 
+      <p className="request-purpose">
+        <strong>Purpose:</strong> {request.purpose || 'Purpose not provided.'}
+      </p>
+
       <div className={`request-status-message request-status-message-${status}`} role="status">
         <span className="request-status-mark" aria-hidden="true" />
         <span>{statusCopy}</span>

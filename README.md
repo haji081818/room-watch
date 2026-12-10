@@ -152,7 +152,7 @@ Open the local URL displayed in your terminal.
 
 ### 3. Set Up the Backend
 
-Create the `roomwatch` database in MySQL Workbench or with `CREATE DATABASE roomwatch;`. Select that database and run `backend/db/schema.sql`. Then copy `backend/.env.example` to `backend/.env` and enter your local MySQL password.
+Create the `roomwatchdb` database in MySQL Workbench or with `CREATE DATABASE roomwatchdb;`. Select that database and run `backend/db/schema.sql`. Then copy `backend/.env.example` to `backend/.env` and enter your local MySQL password.
 
 Open another terminal:
 
@@ -168,17 +168,9 @@ The Express API runs on:
 http://localhost:3001
 ```
 
-The first backend start adds three demo accounts and four sample computer labs when the corresponding tables are empty.
+The first backend start adds sample accounts and four computer labs when the corresponding tables are empty. In a populated database, ask staff to provide your sign-in details.
 
 The existing SQL tables do not have fields for lab maintenance or reservation cancellation labels. Those labels and schedule instructor names are held in server memory and reset when the backend restarts.
-
-Demo accounts:
-
-| Role | Email | Password |
-| --- | --- | --- |
-| Faculty | faculty1@roomwatch.test | faculty123 |
-| Student | student@roomwatch.test | student123 |
-| Staff | staff@roomwatch.test | staff123 |
 
 ---
 

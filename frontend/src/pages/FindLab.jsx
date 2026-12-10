@@ -1,6 +1,13 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import { scrollToElement, timeRange, todayISO } from "../utils.js";
+
+const startTimeHasPassed = (date, start) => {
+  if (date !== todayISO() || !start) return false;
+  const [hours, minutes] = start.split(":").map(Number);
+  const now = new Date();
+  return hours * 60 + minutes <= now.getHours() * 60 + now.getMinutes();
+};
 
 function FindLab({ onNavigate }) {
   const [form, setForm] = useState({
@@ -9,16 +16,40 @@ function FindLab({ onNavigate }) {
     end: "16:00",
     students: 28,
   });
+  const [purpose, setPurpose] = useState("");
   const [result, setResult] = useState(null);
+  const [requestLab, setRequestLab] = useState(null);
   const [searchedForm, setSearchedForm] = useState(null);
   const [loading, setLoading] = useState(false);
   const [requesting, setRequesting] = useState(null);
   const [confirmation, setConfirmation] = useState(false);
   const [requestedLab, setRequestedLab] = useState(null);
+  const [searchNeedsRefresh, setSearchNeedsRefresh] = useState(false);
   const [error, setError] = useState("");
+  const [requestError, setRequestError] = useState("");
   const resultsRef = useRef(null);
+  const requestFormRef = useRef(null);
+  const requestErrorRef = useRef(null);
+  const endTimeRef = useRef(null);
+  const requestCardRef = useRef(null);
+  const requestTriggerRef = useRef(null);
+  const returnToResultsRef = useRef(null);
   const confirmationRef = useRef(null);
   const searchFormRef = useRef(null);
+
+  useLayoutEffect(() => {
+    if (requestLab || !returnToResultsRef.current) return;
+    const target = returnToResultsRef.current;
+    returnToResultsRef.current = null;
+    const reducedMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    target.scrollIntoView({
+      behavior: reducedMotion ? "auto" : "smooth",
+      block: "start",
+    });
+    requestTriggerRef.current?.focus({ preventScroll: true });
+  }, [requestLab]);
 
   useEffect(() => {
     if (!result) return undefined;
@@ -26,6 +57,19 @@ function FindLab({ onNavigate }) {
     if (!target) return undefined;
     return scrollToElement(target);
   }, [result]);
+
+  useEffect(() => {
+    if (!requestLab || !requestFormRef.current) return;
+    const target = requestFormRef.current;
+    const reducedMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    target.scrollIntoView({
+      behavior: reducedMotion ? "auto" : "smooth",
+      block: "center",
+    });
+    target.querySelector("textarea")?.focus({ preventScroll: true });
+  }, [requestLab]);
 
   useEffect(() => {
     if (!confirmation || !confirmationRef.current) return;
@@ -40,8 +84,33 @@ function FindLab({ onNavigate }) {
     target.focus({ preventScroll: true });
   }, [confirmation]);
 
-  const set = (key) => (event) =>
-    setForm({ ...form, [key]: event.target.value });
+  useEffect(() => {
+    if (!requestError || !requestErrorRef.current) return;
+    const target = requestErrorRef.current;
+    const reducedMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    target.scrollIntoView({
+      behavior: reducedMotion ? "auto" : "smooth",
+      block: "center",
+    });
+    target.focus({ preventScroll: true });
+  }, [requestError]);
+
+  const set = (key) => (event) => {
+    setForm((current) => ({ ...current, [key]: event.target.value }));
+    setError("");
+    setRequestError("");
+    if (result) {
+      setResult(null);
+      setRequestLab(null);
+      setSearchNeedsRefresh(true);
+    }
+  };
+  const setRequestPurpose = (event) => {
+    setPurpose(event.target.value);
+    setRequestError("");
+  };
   const body = () => ({
     ...form,
     classType: "Computer Lab",
@@ -50,12 +119,31 @@ function FindLab({ onNavigate }) {
 
   const search = async (event) => {
     event.preventDefault();
-    if (loading) return;
+    if (loading || requesting) return;
+    const query = body();
+    if (query.end <= query.start) {
+      setError("End time must be after the start time.");
+      endTimeRef.current?.focus();
+      return;
+    }
+    if (startTimeHasPassed(query.date, query.start)) {
+      setError("This start time has already passed. Choose a future time.");
+      setResult(null);
+      setRequestLab(null);
+      setSearchedForm(null);
+      setSearchNeedsRefresh(false);
+      setConfirmation(false);
+      setRequestedLab(null);
+      return;
+    }
     setLoading(true);
     setError("");
+    setSearchNeedsRefresh(false);
+    setResult(null);
+    setRequestLab(null);
+    setSearchedForm(null);
     setConfirmation(false);
     setRequestedLab(null);
-    const query = body();
     try {
       const data = await api("/recommendations", {
         method: "POST",
@@ -72,20 +160,54 @@ function FindLab({ onNavigate }) {
     }
   };
 
-  const request = async (lab) => {
-    if (requesting) return;
+  const beginRequest = (lab, trigger) => {
+    requestTriggerRef.current = trigger;
     setError("");
-    setRequesting(lab.id);
+    setRequestError("");
+    setPurpose("");
+    setRequestLab(lab);
+  };
+
+  const backToResults = () => {
+    returnToResultsRef.current = requestCardRef.current;
+    setRequestError("");
+    setRequestLab(null);
+  };
+
+  const request = async (event) => {
+    event.preventDefault();
+    if (!requestLab || requesting) return;
+    if (startTimeHasPassed(searchedForm.date, searchedForm.start)) {
+      setRequestError("This start time has already passed. Search again for a future time.");
+      return;
+    }
+    if (!purpose.trim()) {
+      setRequestError(
+        "Enter a course, subject, or activity purpose before requesting a room.",
+      );
+      return;
+    }
+    const formattedPurpose = purpose.trim().replace(/\p{L}/u, (letter) =>
+      letter.toUpperCase(),
+    );
+    setRequestError("");
+    setPurpose(formattedPurpose);
+    setRequesting(requestLab.id);
     try {
       await api("/reservations", {
         method: "POST",
-        body: { ...searchedForm, roomId: lab.id },
+        body: {
+          ...searchedForm,
+          purpose: formattedPurpose,
+          roomId: requestLab.id,
+        },
       });
-      setRequestedLab(lab);
+      setRequestedLab(requestLab);
       setConfirmation(true);
       setResult(null);
+      setRequestLab(null);
     } catch (err) {
-      setError(err.message);
+      setRequestError(err.message);
     } finally {
       setRequesting(null);
     }
@@ -93,6 +215,7 @@ function FindLab({ onNavigate }) {
 
   const searchAgain = () => {
     setConfirmation(false);
+    setPurpose("");
     const form = searchFormRef.current;
     if (!form) return;
     const reducedMotion = window.matchMedia(
@@ -135,7 +258,7 @@ function FindLab({ onNavigate }) {
         <div className="search-intro">
           <span className="search-step">01</span>
           <div>
-            <h2>Your class details</h2>
+            <h2>Search details</h2>
             <p>Rooms are open from 7:00 AM to 7:00 PM</p>
           </div>
         </div>
@@ -146,6 +269,7 @@ function FindLab({ onNavigate }) {
             min={todayISO()}
             value={form.date}
             onChange={set("date")}
+            disabled={loading || Boolean(requesting)}
             required
           />
         </label>
@@ -157,6 +281,7 @@ function FindLab({ onNavigate }) {
             max="19:00"
             value={form.start}
             onChange={set("start")}
+            disabled={loading || Boolean(requesting)}
             required
           />
         </label>
@@ -166,8 +291,10 @@ function FindLab({ onNavigate }) {
             type="time"
             min="07:00"
             max="19:00"
+            ref={endTimeRef}
             value={form.end}
             onChange={set("end")}
+            disabled={loading || Boolean(requesting)}
             required
           />
         </label>
@@ -179,18 +306,25 @@ function FindLab({ onNavigate }) {
             max="1000"
             value={form.students}
             onChange={set("students")}
+            disabled={loading || Boolean(requesting)}
             required
           />
         </label>
         <button
           className="btn btn-primary search-submit"
           type="submit"
-          disabled={loading}
-          aria-busy={loading}
+          disabled={loading || Boolean(requesting)}
+          aria-busy={loading || Boolean(requesting)}
         >
           <span>Show available rooms</span>
         </button>
       </form>
+
+      {searchNeedsRefresh && (
+        <p className="notice" role="status">
+          Search details changed. Search again to refresh matching labs.
+        </p>
+      )}
 
       {error && (
         <p className="alert" role="alert">
@@ -219,6 +353,7 @@ function FindLab({ onNavigate }) {
                   {timeRange(searchedForm.start, searchedForm.end)} ·{" "}
                   {searchedForm.students} students
                 </span>
+                <span>Purpose: {purpose.trim()}</span>
               </p>
               <span className="confirmation-status">Pending staff review</span>
             </div>
@@ -267,7 +402,11 @@ function FindLab({ onNavigate }) {
             </div>
           )}
           {rooms.map((lab, index) => (
-            <article key={lab.id} className="card result room-result">
+            <article
+              key={lab.id}
+              ref={requestLab?.id === lab.id ? requestCardRef : null}
+              className="card result room-result"
+            >
               <div className="room-result-content">
                 <div className="result-title">
                   <span
@@ -285,14 +424,76 @@ function FindLab({ onNavigate }) {
                 <p className="reason">{lab.reason}</p>
               </div>
               <button
+                type="button"
                 className={`btn ${index === 0 ? "btn-primary" : ""}`}
-                onClick={() => request(lab)}
+                onClick={(event) => beginRequest(lab, event.currentTarget)}
                 disabled={Boolean(requesting)}
               >
                 {requesting === lab.id
                   ? "Sending request…"
                   : "Request this room"}
               </button>
+              {requestLab?.id === lab.id && (
+                <form
+                  ref={requestFormRef}
+                  className="room-request-form"
+                  onSubmit={request}
+                >
+                  <div className="room-request-heading">
+                    <h2>Request {requestLab.name}</h2>
+                    <p>
+                      {selectedDate} ·{" "}
+                      {timeRange(searchedForm.start, searchedForm.end)} ·{" "}
+                      {searchedForm.students} students
+                    </p>
+                  </div>
+                  <label className="field">
+                    Course / subject or activity purpose (required)
+                    <textarea
+                      value={purpose}
+                      onChange={setRequestPurpose}
+                      maxLength={120}
+                      rows={2}
+                      placeholder="e.g. CS 101 lecture or group project"
+                      disabled={Boolean(requesting)}
+                      aria-describedby={`room-request-purpose-help${requestError ? " room-request-error" : ""}`}
+                      required
+                    />
+                    <small id="room-request-purpose-help">
+                      Shown with approved room bookings so others know what the
+                      room is being used for.
+                    </small>
+                  </label>
+                  {requestError && (
+                    <p
+                      ref={requestErrorRef}
+                      id="room-request-error"
+                      className="alert"
+                      role="alert"
+                      tabIndex={-1}
+                    >
+                      {requestError}
+                    </p>
+                  )}
+                  <div className="room-request-actions">
+                    <button
+                      className="btn btn-primary"
+                      type="submit"
+                      disabled={Boolean(requesting)}
+                    >
+                      {requesting ? "Sending request…" : "Send request"}
+                    </button>
+                    <button
+                      className="btn"
+                      type="button"
+                      onClick={backToResults}
+                      disabled={Boolean(requesting)}
+                    >
+                      Back to results
+                    </button>
+                  </div>
+                </form>
+              )}
             </article>
           ))}
         </div>

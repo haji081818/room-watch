@@ -6,7 +6,7 @@ function NavBar({ tabs, page, onNavigate, user, onLogout }) {
       <span className="nav-brand">RoomWatch</span>
       <div className="nav-links">
         {tabs.map(([key, label]) => (
-          <button key={key} className="nav-tab" aria-current={page === key ? 'page' : undefined} onClick={() => onNavigate(key)}>
+          <button key={key} type="button" className="nav-tab" aria-current={page === key ? 'page' : undefined} onClick={() => onNavigate(key)}>
             {label}
           </button>
         ))}

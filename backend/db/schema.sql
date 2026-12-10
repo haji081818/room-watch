@@ -3,7 +3,8 @@ CREATE TABLE IF NOT EXISTS users (
   full_name     VARCHAR(100) NOT NULL,
   email         VARCHAR(150) NOT NULL UNIQUE,
   password_hash VARCHAR(255) NOT NULL,  -- not in the ERD; kept for app login
-  role          ENUM('student','faculty','staff') NOT NULL
+  role          ENUM('student','faculty','staff') NOT NULL,
+  is_active     TINYINT(1) NOT NULL DEFAULT 1
 );
 
 CREATE TABLE IF NOT EXISTS rooms (
@@ -12,6 +13,7 @@ CREATE TABLE IF NOT EXISTS rooms (
   seats       INT NOT NULL,
   computers   INT NOT NULL,
   capacity    INT NOT NULL,
+  status      ENUM('active','maintenance') NOT NULL DEFAULT 'active',
   CHECK (seats >= 0),
   CHECK (computers >= 0),
   CHECK (capacity > 0)
@@ -43,8 +45,13 @@ CREATE TABLE IF NOT EXISTS reservations (
   start_time    TIME NOT NULL,
   end_time      TIME NOT NULL,
   student_count INT NOT NULL,
+  purpose       VARCHAR(120) NOT NULL DEFAULT '',
+  decline_reason VARCHAR(500) NULL,
   status        ENUM('pending','approved','declined') NOT NULL DEFAULT 'pending',
+  reviewed_by   INT NULL,
+  reviewed_at   DATETIME NULL,
   FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
+  FOREIGN KEY (reviewed_by) REFERENCES users(user_id) ON DELETE SET NULL,
   FOREIGN KEY (room_id) REFERENCES rooms(room_id) ON DELETE CASCADE,
   CHECK (student_count > 0),
   CHECK (end_time > start_time),

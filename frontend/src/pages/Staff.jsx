@@ -32,17 +32,29 @@ function Staff() {
 
   return (
     <>
-      <h1 className="page-title page-title-tight">Staff dashboard</h1>
+      <header className="page-head">
+        <h1 className="page-title">Staff dashboard</h1>
+      </header>
+
+      {error && <p className="alert" role="alert">{error}</p>}
+
+      <div className="card staff-queue">
+        <div className="staff-queue-heading"><div><p className="eyebrow">ACTION NEEDED</p><h2>Pending reservation requests</h2></div><span className="badge badge-busy">{pending.length} pending</span></div>
+        {pending.length === 0 && <p className="empty">All caught up. New requests show up here.</p>}
+        {pending.map((r) => (
+          <RequestCard key={r.id} request={r} onApprove={() => decide(r.id, 'approved')} onDecline={() => decide(r.id, 'declined')} />
+        ))}
+      </div>
 
       <div className="stats">
         <div className="card"><div className="stat-label">Pending requests</div><div className="stat-value">{data.pending}</div></div>
         <div className="card"><div className="stat-label">Approved this week</div><div className="stat-value">{data.approvedThisWeek}</div></div>
-        <div className="card"><div className="stat-label">Lab utilization</div><div className="stat-value">{data.utilization}%</div></div>
+        <div className="card"><div className="stat-label">Rooms with bookings today</div><div className="stat-value">{data.utilization}%</div></div>
       </div>
 
       <div className="mid">
         <div className="card">
-          <h2>Busiest hours</h2>
+          <h2>Reservation start times</h2>
           <div className="bars">
             {data.busiestHours.map(({ hour, value }) => (
               <div key={hour} className="bar-col">
@@ -53,19 +65,9 @@ function Staff() {
           </div>
         </div>
         <div className="card">
-          <h2>AI usage summary</h2>
+          <h2>Upcoming request summary</h2>
           <p>{summary ? summary.text : 'Writing summary…'}</p>
         </div>
-      </div>
-
-      {error && <p className="alert" role="alert">{error}</p>}
-
-      <div className="card">
-        <h2>Pending reservation requests</h2>
-        {pending.length === 0 && <p className="empty">All caught up. New requests show up here.</p>}
-        {pending.map((r) => (
-          <RequestCard key={r.id} request={r} onApprove={() => decide(r.id, 'approved')} onDecline={() => decide(r.id, 'declined')} />
-        ))}
       </div>
 
       <div className="card" style={{ marginTop: '1.1rem' }}>

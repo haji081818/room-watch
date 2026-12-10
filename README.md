@@ -116,11 +116,11 @@ RoomWatch/
 
 ## Development Status
 
-**Current Phase:** Initial Frontend Development
+**Current Phase:** Frontend and API development
 
-RoomWatch is currently in its initial development stage. Frontend development has started, while backend functionality, MySQL database implementation, reservation processing, and AI integration are planned for subsequent development phases.
+RoomWatch includes an Express API for sign in and lab availability. Students and faculty can request and cancel reservations. Staff can approve requests and manage lab schedules and maintenance status.
 
-Features described in this README represent the project's intended functionality and will be implemented progressively.
+The recommendation endpoint ranks available labs using capacity and schedule fit. AI ranking is not connected yet.
 
 ---
 
@@ -152,6 +152,8 @@ Open the local URL displayed in your terminal.
 
 ### 3. Set Up the Backend
 
+Create the `roomwatch` database in MySQL Workbench or with `CREATE DATABASE roomwatch;`. Select that database and run `backend/db/schema.sql`. Then copy `backend/.env.example` to `backend/.env` and enter your local MySQL password.
+
 Open another terminal:
 
 ```bash
@@ -160,15 +162,23 @@ npm install
 npm run dev
 ```
 
-The initial Express server is configured to run on:
+The Express API runs on:
 
 ```text
 http://localhost:3001
 ```
 
-### 4. Database Setup
+The first backend start adds three demo accounts and four sample computer labs when the corresponding tables are empty.
 
-MySQL database configuration, schema, and SQL scripts will be added during the database development phase.
+The existing SQL tables do not have fields for lab maintenance or reservation cancellation labels. Those labels and schedule instructor names are held in server memory and reset when the backend restarts.
+
+Demo accounts:
+
+| Role | Email | Password |
+| --- | --- | --- |
+| Faculty | faculty1@roomwatch.test | faculty123 |
+| Student | student@roomwatch.test | student123 |
+| Staff | staff@roomwatch.test | staff123 |
 
 ---
 

@@ -61,8 +61,10 @@ function Schedules() {
 
   return (
     <>
-      <h1 className="page-title">Class schedules</h1>
-      <p className="page-sub">Add, edit or delete the weekly classes for each lab. Overlapping classes are blocked so availability stays accurate.</p>
+      <header className="page-head">
+        <h1 className="page-title">Class schedules</h1>
+        <p className="page-sub">Add, edit or delete the weekly classes for each lab. Overlapping classes are blocked so availability stays accurate.</p>
+      </header>
 
       <div className="room-tabs">
         {rooms.map((r) => (

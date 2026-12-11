@@ -171,9 +171,19 @@ class Reservation(models.Model):
     start_time = models.TimeField()
     end_time = models.TimeField()
     student_count = models.PositiveIntegerField(validators=[MinValueValidator(1)])
+    purpose = models.CharField(max_length=120, blank=True, default='')
     status = models.CharField(
         max_length=10, choices=Status.choices, default=Status.PENDING
     )
+    decline_reason = models.CharField(max_length=500, null=True, blank=True)
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='reviewed_reservations',
+    )
+    reviewed_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         db_table = "reservations"

@@ -190,6 +190,12 @@ CURRENT_SEMESTER = 'First Semester'
 CURRENT_SCHOOL_YEAR = '2026-2027'
 API_TOKEN_TTL_HOURS = 8
 
+# External AI endpoint for GET /api/ai/insights (OpenAI-compatible chat API).
+# Leave unset to disable; the endpoint then returns 503 like the Express spec.
+AI_API_URL = os.environ.get('AI_API_URL', '')
+AI_API_KEY = os.environ.get('AI_API_KEY', '')
+AI_MODEL = os.environ.get('AI_MODEL', '')
+
 
 # Production-only hardening. Never enabled while DEBUG is True.
 if not DEBUG:

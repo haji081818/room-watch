@@ -13,7 +13,7 @@ PAST = timezone.localdate() - timedelta(days=1)
 
 ROW_KEYS = {
     'id', 'userName', 'roomName', 'date', 'startTime', 'endTime',
-    'students', 'classType', 'status',
+    'students', 'purpose', 'declineReason', 'classType', 'status',
 }
 
 
@@ -54,6 +54,7 @@ class ReservationTestCase(TestCase):
             'start': '10:00',
             'end': '12:00',
             'students': 10,
+            'purpose': 'Programming review',
         }
         body.update(overrides)
         return self.client.post('/api/reservations', body, format='json')
@@ -82,6 +83,29 @@ class CreateReservationTests(ReservationTestCase):
         self.assertEqual(res.user, self.student)
         self.assertEqual(res.status, 'pending')
         self.assertEqual(res.student_count, 10)
+        self.assertEqual(res.purpose, 'Programming review')
+
+    def test_create_purpose_first_letter_uppercased(self):
+        response = self.create_reservation(purpose='  cs 101 lecture  ')
+        self.assertEqual(response.status_code, 201)
+        res = Reservation.objects.get(reserve_id=response.json()['id'])
+        self.assertEqual(res.purpose, 'Cs 101 lecture')
+
+    def test_create_requires_purpose(self):
+        body = {
+            'roomId': self.room.room_id,
+            'date': FUTURE.isoformat(),
+            'start': '10:00',
+            'end': '12:00',
+            'students': 10,
+        }
+        response = self.client.post('/api/reservations', body, format='json')
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(
+            response.json(),
+            {'error': 'Enter a valid reservation date, time, and purpose '
+                      'of 1 to 120 characters.'},
+        )
 
     def test_create_cannot_set_user_or_status(self):
         response = self.create_reservation(user=self.other.pk, status='approved')
@@ -103,13 +127,17 @@ class CreateReservationTests(ReservationTestCase):
             {'students': 0},
             {'students': 1001},
             {'students': 'many'},
+            {'purpose': ''},
+            {'purpose': '   '},
+            {'purpose': 'x' * 121},
         ]
         for override in bad:
             response = self.create_reservation(**override)
             self.assertEqual(response.status_code, 400, override)
             self.assertEqual(
                 response.json(),
-                {'error': 'Enter a valid reservation date and time.'},
+                {'error': 'Enter a valid reservation date, time, and purpose '
+                          'of 1 to 120 characters.'},
             )
 
     def test_create_past_date(self):
@@ -275,11 +303,14 @@ class CancelDeleteTests(ReservationTestCase):
 
 
 class DecisionTests(ReservationTestCase):
-    def decide(self, res, value):
+    def decide(self, res, value, reason=None):
         self.as_staff()
+        body = {'status': value}
+        if reason is not None:
+            body['reason'] = reason
         return self.client.patch(
             f'/api/reservations/{res.reserve_id}/decision',
-            {'status': value}, format='json',
+            body, format='json',
         )
 
     def test_decision_requires_staff(self):
@@ -299,17 +330,20 @@ class DecisionTests(ReservationTestCase):
         self.assertEqual(response.status_code, 400)
         self.assertEqual(response.json(), {'error': 'Choose approve or decline.'})
 
-    def test_decision_non_pending_404(self):
+    def test_decision_non_pending_400(self):
         res = self.make_reservation(status=Reservation.Status.APPROVED)
-        response = self.decide(res, 'declined')
-        self.assertEqual(response.status_code, 404)
+        response = self.decide(res, 'declined', reason='No longer needed')
+        self.assertEqual(response.status_code, 400)
         self.assertEqual(
             response.json(), {'error': 'This request is no longer pending.'}
         )
 
-    def test_decision_missing_404(self):
+    def test_decision_missing_400(self):
         response = self.decide(type('R', (), {'reserve_id': 9999})(), 'approved')
-        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(
+            response.json(), {'error': 'This request is no longer pending.'}
+        )
 
     def test_approve_success(self):
         res = self.make_reservation()
@@ -318,22 +352,50 @@ class DecisionTests(ReservationTestCase):
         self.assertEqual(response.json(), {'ok': True, 'status': 'approved'})
         res.refresh_from_db()
         self.assertEqual(res.status, 'approved')
+        self.assertEqual(res.reviewed_by, self.staff)
+        self.assertIsNotNone(res.reviewed_at)
+        self.assertIsNone(res.decline_reason)
 
     def test_decline_success(self):
         res = self.make_reservation()
-        response = self.decide(res, 'declined')
+        response = self.decide(res, 'declined', reason='  Lab is booked  ')
         self.assertEqual(response.status_code, 200)
         res.refresh_from_db()
         self.assertEqual(res.status, 'declined')
+        self.assertEqual(res.decline_reason, 'Lab is booked')
+        self.assertEqual(res.reviewed_by, self.staff)
+        self.assertIsNotNone(res.reviewed_at)
+
+    def test_decline_requires_reason(self):
+        res = self.make_reservation()
+        for reason in (None, '', '   '):
+            response = self.decide(res, 'declined', reason=reason)
+            self.assertEqual(response.status_code, 400, reason)
+            self.assertEqual(
+                response.json(),
+                {'error': 'Provide a reason before declining this request.'},
+            )
+        res.refresh_from_db()
+        self.assertEqual(res.status, 'pending')
+
+    def test_decline_reason_too_long(self):
+        res = self.make_reservation()
+        response = self.decide(res, 'declined', reason='x' * 501)
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(
+            response.json(),
+            {'error': 'The decline reason must be 500 characters or fewer.'},
+        )
 
     def test_approve_conflict_with_approved(self):
         self.make_reservation(user=self.other, status=Reservation.Status.APPROVED)
         res = self.make_reservation(status=Reservation.Status.PENDING)
         response = self.decide(res, 'approved')
-        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.status_code, 400)
         self.assertEqual(
             response.json(),
-            {'error': 'This request conflicts with another booking or class.'},
+            {'error': 'This request conflicts with another approved '
+                      'reservation or class.'},
         )
         res.refresh_from_db()
         self.assertEqual(res.status, 'pending')
@@ -347,7 +409,7 @@ class DecisionTests(ReservationTestCase):
         )
         res = self.make_reservation(start='10:00', end='12:00')
         response = self.decide(res, 'approved')
-        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.status_code, 400)
 
     def test_approve_ignores_pending_reservations(self):
         # Plan: approval re-checks classes and approved reservations only.
@@ -383,6 +445,7 @@ class ConcurrentBookingTests(TransactionTestCase):
             'start': '10:00',
             'end': '12:00',
             'students': 10,
+            'purpose': 'Concurrent booking',
         }
         results = []
 

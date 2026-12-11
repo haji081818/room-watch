@@ -73,12 +73,17 @@ class AvailabilityTests(ReadTestCase):
         item = next(r for r in data['rooms'] if r['id'] == self.room.room_id)
         self.assertEqual(
             set(item.keys()),
-            {'id', 'name', 'seats', 'computers', 'status', 'state', 'badge',
-             'note', 'nextAvailableAt', 'timeline'},
+            {'id', 'name', 'seats', 'computers', 'status', 'state',
+             'badgeState', 'badge', 'note', 'noteLead', 'nextBlock',
+             'nextAvailableAt', 'timeline', 'nextUpcomingReservation'},
         )
         self.assertEqual(item['state'], 'free')
+        self.assertEqual(item['badgeState'], 'free')
         self.assertEqual(item['badge'], 'Free at opening')
-        self.assertEqual(item['note'], 'Free for the rest of the day')
+        self.assertEqual(item['note'], 'Free at opening')
+        self.assertEqual(item['noteLead'], 'Free at opening')
+        self.assertIsNone(item['nextBlock'])
+        self.assertIsNone(item['nextUpcomingReservation'])
         self.assertEqual(item['nextAvailableAt'], '07:00')
         self.assertEqual(item['timeline'], [
             {'start': 420, 'end': 1140, 'state': 'free'}
@@ -131,7 +136,15 @@ class AvailabilityTests(ReadTestCase):
         # At opening (07:00) the class has not started: free until 08:00.
         self.assertEqual(item['state'], 'free')
         self.assertEqual(item['badge'], 'Free at opening')
-        self.assertEqual(item['note'], 'Free until 8:00 AM')
+        self.assertEqual(item['noteLead'], 'Free at opening')
+        self.assertEqual(
+            item['note'],
+            'Free at opening · Next: In use 8:00 AM to 10:00 AM',
+        )
+        self.assertEqual(item['nextBlock'], {
+            'state': 'inuse', 'label': 'In use',
+            'start': '8:00 AM', 'end': '10:00 AM',
+        })
         # Room is free at the current time, so it is available from opening.
         self.assertEqual(item['nextAvailableAt'], '07:00')
         self.assertEqual(item['timeline'], [
@@ -140,7 +153,8 @@ class AvailabilityTests(ReadTestCase):
             {'start': 600, 'end': 1140, 'state': 'free'},
         ])
 
-    def test_availability_other_semester_class_does_not_block(self):
+    def test_availability_other_semester_class_blocks(self):
+        # The evolved Express spec no longer filters classes by semester.
         ClassSchedule.objects.create(
             room=self.room,
             section='Old Course',
@@ -153,9 +167,9 @@ class AvailabilityTests(ReadTestCase):
         )
         response = self.availability(FUTURE.isoformat())
         item = next(r for r in response.json()['rooms'] if r['id'] == self.room.room_id)
-        self.assertEqual(item['timeline'], [
-            {'start': 420, 'end': 1140, 'state': 'free'}
-        ])
+        self.assertIn(
+            {'start': 480, 'end': 600, 'state': 'inuse'}, item['timeline']
+        )
 
     def test_availability_approved_reservation(self):
         Reservation.objects.create(
@@ -166,16 +180,30 @@ class AvailabilityTests(ReadTestCase):
             end_time='11:00',
             student_count=5,
             status=Reservation.Status.APPROVED,
+            purpose='Group study',
         )
         response = self.availability(FUTURE.isoformat())
         item = next(r for r in response.json()['rooms'] if r['id'] == self.room.room_id)
         self.assertEqual(item['state'], 'free')
-        self.assertEqual(item['note'], 'Free until 9:00 AM')
-        self.assertIn(
-            {'start': 540, 'end': 660, 'state': 'reserved'}, item['timeline']
+        self.assertEqual(item['badgeState'], 'reserved')
+        self.assertEqual(item['badge'], 'Reserved')
+        self.assertEqual(
+            item['note'],
+            'Free at opening · Next: Reserved 9:00 AM to 11:00 AM',
         )
+        self.assertEqual(item['nextBlock'], {
+            'state': 'reserved', 'label': 'Reserved',
+            'start': '9:00 AM', 'end': '11:00 AM',
+        })
+        segment = next(
+            s for s in item['timeline'] if s['state'] == 'reserved'
+        )
+        self.assertEqual(segment['start'], 540)
+        self.assertEqual(segment['end'], 660)
+        self.assertEqual(segment['requesterName'], 'Read Er')
+        self.assertEqual(segment['purpose'], 'Group study')
 
-    def test_availability_pending_reservation_not_counted(self):
+    def test_availability_pending_reservation_shows_pending(self):
         Reservation.objects.create(
             user=self.user,
             room=self.room,
@@ -187,9 +215,42 @@ class AvailabilityTests(ReadTestCase):
         )
         response = self.availability(FUTURE.isoformat())
         item = next(r for r in response.json()['rooms'] if r['id'] == self.room.room_id)
-        self.assertEqual(item['timeline'], [
-            {'start': 420, 'end': 1140, 'state': 'free'}
-        ])
+        self.assertEqual(item['state'], 'free')
+        self.assertEqual(item['badgeState'], 'pending')
+        self.assertEqual(item['badge'], 'Pending later')
+        self.assertIn(
+            {'start': 540, 'end': 660, 'state': 'pending'}, item['timeline']
+        )
+
+    def test_availability_next_upcoming_reservation(self):
+        Reservation.objects.create(
+            user=self.user,
+            room=self.room,
+            request_date=FUTURE + timedelta(days=1),
+            start_time='10:00',
+            end_time='12:00',
+            student_count=5,
+            status=Reservation.Status.APPROVED,
+        )
+        # A past-dated row for the same room must not be picked.
+        Reservation.objects.create(
+            user=self.user,
+            room=self.room2,
+            request_date=FUTURE - timedelta(days=1),
+            start_time='10:00',
+            end_time='12:00',
+            student_count=5,
+            status=Reservation.Status.APPROVED,
+        )
+        response = self.availability(FUTURE.isoformat())
+        rooms = {r['id']: r for r in response.json()['rooms']}
+        self.assertEqual(rooms[self.room.room_id]['nextUpcomingReservation'], {
+            'date': (FUTURE + timedelta(days=1)).isoformat(),
+            'start': '10:00 AM',
+            'end': '12:00 PM',
+            'status': 'approved',
+        })
+        self.assertIsNone(rooms[self.room2.room_id]['nextUpcomingReservation'])
 
 
 class RecommendationTests(ReadTestCase):

@@ -1,6 +1,11 @@
+import json
+import re
+import time
+import urllib.request
+
 from django.conf import settings
 from django.contrib.auth.hashers import check_password, make_password
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.http import JsonResponse
 from django.utils import timezone
 from rest_framework import status
@@ -9,12 +14,19 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
-from reservations.models import ClassSchedule, Reservation, Room, User
+from reservations.models import (
+    AuthToken,
+    ClassSchedule,
+    Reservation,
+    Room,
+    User,
+)
 
 from .auth import issue_token
 from .exceptions import ApiError
 from .permissions import IsStaffRole
 from .serializers import (
+    AccountCreateSerializer,
     DecisionSerializer,
     LoginSerializer,
     RecommendationSerializer,
@@ -37,6 +49,24 @@ from .timeutil import (
 DUMMY_PASSWORD_HASH = make_password('roomwatch-timing-equalizer')
 
 LOGIN_FAILED = 'Email or password is incorrect.'
+
+EMAIL_RE = re.compile(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
+
+
+def capitalize_purpose(text):
+    """Uppercase the first letter character, like JS .replace(/\\p{L}/u, ...)."""
+    for index, char in enumerate(text):
+        if char.isalpha():
+            return text[:index] + char.upper() + text[index + 1:]
+    return text
+
+
+def start_time_has_passed(day, start):
+    """True when `day` is today and `start` (minutes) is now or earlier."""
+    if day != timezone.localdate():
+        return False
+    now = timezone.localtime().time()
+    return start <= time_to_minutes(now)
 
 
 def public_user(user):
@@ -106,9 +136,16 @@ class AvailabilityView(APIView):
                 status.HTTP_400_BAD_REQUEST, 'Choose today or a future date.'
             )
         rooms = Room.objects.order_by('room_number')
+        upcoming = services.upcoming_reservations_by_room(day)
         return Response({
             'date': day.isoformat(),
-            'rooms': [services.room_availability(room, day) for room in rooms],
+            'rooms': [
+                {
+                    **services.room_availability(room, day),
+                    'nextUpcomingReservation': upcoming.get(room.room_id),
+                }
+                for room in rooms
+            ],
         })
 
 
@@ -141,6 +178,8 @@ class RecommendationsView(APIView):
             raise ApiError(
                 status.HTTP_400_BAD_REQUEST, 'Choose today or a future date.'
             )
+        if start_time_has_passed(day, start):
+            raise ApiError(status.HTTP_400_BAD_REQUEST, PAST_TIME_ERROR)
 
         options = services.recommend(
             day, start, end, students, data['start'], data['end']
@@ -148,8 +187,13 @@ class RecommendationsView(APIView):
         return Response({'rooms': options, 'source': 'rules'})
 
 
-RESERVATION_INPUT_ERROR = 'Enter a valid reservation date and time.'
+RESERVATION_INPUT_ERROR = (
+    'Enter a valid reservation date, time, and purpose of 1 to 120 characters.'
+)
 PAST_DATE_ERROR = 'Choose today or a future date.'
+PAST_TIME_ERROR = (
+    'This start time has already passed. Choose a future time.'
+)
 
 
 class ReservationCollectionView(APIView):
@@ -176,9 +220,12 @@ class ReservationCollectionView(APIView):
 
     def post(self, request):
         serializer = ReservationCreateSerializer(data=request.data)
-        day = start = end = students = None
+        day = start = end = students = purpose = None
         if serializer.is_valid():
             data = serializer.validated_data
+            purpose = capitalize_purpose(
+                str(data.get('purpose') or '').strip()
+            )
             day = parse_date(data['date'])
             start = parse_time_to_minutes(data['start'])
             end = parse_time_to_minutes(data['end'])
@@ -190,12 +237,22 @@ class ReservationCollectionView(APIView):
                 or end <= start
                 or start < BUSINESS_OPEN
                 or end > BUSINESS_CLOSE
+                or not purpose
+                or len(purpose) > 120
             ):
-                day = start = end = students = None
-        if day is None or start is None or end is None or students is None:
+                day = start = end = students = purpose = None
+        if (
+            day is None
+            or start is None
+            or end is None
+            or students is None
+            or purpose is None
+        ):
             raise ApiError(status.HTTP_400_BAD_REQUEST, RESERVATION_INPUT_ERROR)
         if day < timezone.localdate():
             raise ApiError(status.HTTP_400_BAD_REQUEST, PAST_DATE_ERROR)
+        if start_time_has_passed(day, start):
+            raise ApiError(status.HTTP_400_BAD_REQUEST, PAST_TIME_ERROR)
 
         with transaction.atomic():
             room = (
@@ -213,7 +270,7 @@ class ReservationCollectionView(APIView):
                     status.HTTP_400_BAD_REQUEST,
                     'This lab does not have enough seats or computers.',
                 )
-            blocks = services.blocks_for(room, day, include_pending=True)
+            blocks = services.blocks_for(room, day)
             if has_overlap(blocks, start, end):
                 raise ApiError(
                     status.HTTP_409_CONFLICT,
@@ -227,6 +284,7 @@ class ReservationCollectionView(APIView):
                 start_time=minutes_to_time_obj(start),
                 end_time=minutes_to_time_obj(end),
                 student_count=students,
+                purpose=purpose,
                 status=Reservation.Status.PENDING,
             )
         return Response(
@@ -295,36 +353,264 @@ class ReservationDecisionView(APIView):
                 status.HTTP_400_BAD_REQUEST, 'Choose approve or decline.'
             )
         new_status = serializer.validated_data['status']
+        services.review_reservation(
+            reserve_id,
+            request.user,
+            new_status,
+            serializer.validated_data.get('reason', ''),
+        )
+        return Response({'ok': True, 'status': new_status})
 
-        reservation = Reservation.objects.filter(reserve_id=reserve_id).first()
-        if reservation is None or reservation.status != Reservation.Status.PENDING:
+
+class BookingApproveView(APIView):
+    permission_classes = [IsAuthenticated, IsStaffRole]
+
+    def put(self, request, reserve_id):
+        services.review_reservation(
+            reserve_id, request.user, Reservation.Status.APPROVED
+        )
+        return Response({'ok': True, 'status': 'approved'})
+
+
+class BookingDeclineView(APIView):
+    permission_classes = [IsAuthenticated, IsStaffRole]
+
+    def put(self, request, reserve_id):
+        reason = (
+            request.data.get('reason', '')
+            if isinstance(request.data, dict)
+            else ''
+        )
+        services.review_reservation(
+            reserve_id,
+            request.user,
+            Reservation.Status.DECLINED,
+            reason if isinstance(reason, str) else '',
+        )
+        return Response({'ok': True, 'status': 'declined'})
+
+
+class StaffOverviewView(APIView):
+    permission_classes = [IsAuthenticated, IsStaffRole]
+
+    def get(self, request):
+        return Response(services.staff_overview())
+
+
+class StaffPendingRequestsView(APIView):
+    permission_classes = [IsAuthenticated, IsStaffRole]
+
+    def get(self, request):
+        return Response({'reservations': services.pending_requests()})
+
+
+class StaffReservationDeleteView(APIView):
+    permission_classes = [IsAuthenticated, IsStaffRole]
+
+    def delete(self, request, reserve_id):
+        if reserve_id < 1:
             raise ApiError(
-                status.HTTP_404_NOT_FOUND, 'This request is no longer pending.'
+                status.HTTP_400_BAD_REQUEST, 'Choose a valid reservation.'
+            )
+        deleted, _ = Reservation.objects.filter(
+            reserve_id=reserve_id
+        ).delete()
+        if not deleted:
+            raise ApiError(
+                status.HTTP_404_NOT_FOUND,
+                'That reservation could not be found.',
+            )
+        return Response({'ok': True})
+
+
+class StaffAccountsView(APIView):
+    permission_classes = [IsAuthenticated, IsStaffRole]
+
+    def get(self, request):
+        accounts = User.objects.order_by('full_name', 'email')
+        return Response({
+            'accounts': [
+                {
+                    'id': account.user_id,
+                    'name': account.full_name,
+                    'email': account.email,
+                    'role': account.role,
+                    'active': account.is_active,
+                }
+                for account in accounts
+            ]
+        })
+
+    def post(self, request):
+        serializer = AccountCreateSerializer(data=request.data)
+        data = serializer.validated_data if serializer.is_valid() else {}
+        name = str(data.get('name') or '').strip()
+        email = str(data.get('email') or '').strip().lower()
+        password = str(data.get('password') or '')
+        role = str(data.get('role') or '')
+
+        if not name or len(name) > 100:
+            raise ApiError(
+                status.HTTP_400_BAD_REQUEST,
+                'Enter a name of up to 100 characters.',
+            )
+        if len(email) > 150 or not EMAIL_RE.match(email):
+            raise ApiError(
+                status.HTTP_400_BAD_REQUEST, 'Enter a valid email address.'
+            )
+        if len(password) < 8:
+            raise ApiError(
+                status.HTTP_400_BAD_REQUEST,
+                'Use a password with at least 8 characters.',
+            )
+        if role not in (User.Role.STUDENT, User.Role.FACULTY, User.Role.STAFF):
+            raise ApiError(
+                status.HTTP_400_BAD_REQUEST,
+                'Choose student, faculty, or staff.',
             )
 
-        if new_status == Reservation.Status.APPROVED:
-            with transaction.atomic():
-                Room.objects.select_for_update().get(room_id=reservation.room_id)
-                blocks = services.blocks_for(
-                    reservation.room,
-                    reservation.request_date,
-                    skip_id=reservation.reserve_id,
-                    include_pending=False,
-                )
-                own_start = time_to_minutes(reservation.start_time)
-                own_end = time_to_minutes(reservation.end_time)
-                if has_overlap(blocks, own_start, own_end):
-                    raise ApiError(
-                        status.HTTP_409_CONFLICT,
-                        'This request conflicts with another booking or class.',
-                    )
-                reservation.status = new_status
-                reservation.save(update_fields=['status'])
-        else:
-            reservation.status = new_status
-            reservation.save(update_fields=['status'])
+        try:
+            account = User.objects.create_user(
+                email=email,
+                password=password,
+                full_name=name,
+                role=role,
+            )
+        except IntegrityError:
+            raise ApiError(
+                status.HTTP_409_CONFLICT,
+                'An account with that email already exists.',
+            )
+        return Response(
+            {
+                'account': {
+                    'id': account.user_id,
+                    'name': account.full_name,
+                    'email': account.email,
+                    'role': account.role,
+                    'active': True,
+                }
+            },
+            status=status.HTTP_201_CREATED,
+        )
 
-        return Response({'ok': True, 'status': new_status})
+
+class StaffAccountDeactivateView(APIView):
+    permission_classes = [IsAuthenticated, IsStaffRole]
+
+    def put(self, request, user_id):
+        if user_id < 1:
+            raise ApiError(
+                status.HTTP_400_BAD_REQUEST, 'Choose a valid account.'
+            )
+        if user_id == request.user.user_id:
+            raise ApiError(
+                status.HTTP_400_BAD_REQUEST,
+                'You cannot deactivate your own account.',
+            )
+        updated = User.objects.filter(
+            user_id=user_id, is_active=True
+        ).update(is_active=False)
+        if not updated and not User.objects.filter(user_id=user_id).exists():
+            raise ApiError(
+                status.HTTP_404_NOT_FOUND, 'Account was not found.'
+            )
+        AuthToken.objects.filter(user_id=user_id).delete()
+        return Response({'ok': True, 'active': False})
+
+
+class RoomMaintenanceView(APIView):
+    permission_classes = [IsAuthenticated, IsStaffRole]
+
+    def put(self, request, room_id):
+        closed = (
+            request.data.get('closed')
+            if isinstance(request.data, dict)
+            else None
+        )
+        if not isinstance(closed, bool):
+            raise ApiError(
+                status.HTTP_400_BAD_REQUEST,
+                'Choose whether the lab is closed for maintenance.',
+            )
+        room = Room.objects.filter(room_id=room_id).first()
+        if room is None:
+            raise ApiError(status.HTTP_404_NOT_FOUND, 'Lab was not found.')
+        room.status = (
+            Room.Status.MAINTENANCE if closed else Room.Status.ACTIVE
+        )
+        room.save(update_fields=['status'])
+        return Response({'ok': True})
+
+
+_insight_cache = {'expires_at': 0.0, 'text': ''}
+
+
+class AiInsightsView(APIView):
+    permission_classes = [IsAuthenticated, IsStaffRole]
+
+    def get(self, request):
+        if _insight_cache['expires_at'] > time.time():
+            return Response({'text': _insight_cache['text']})
+
+        if not settings.AI_API_URL or not settings.AI_MODEL:
+            raise ApiError(
+                status.HTTP_503_SERVICE_UNAVAILABLE,
+                'AI insights are temporarily unavailable.',
+            )
+
+        overview = services.staff_overview()
+        metrics = {
+            **overview['stats'],
+            'busiestHours': overview['busiestHours'],
+        }
+        headers = {'Content-Type': 'application/json'}
+        if settings.AI_API_KEY:
+            headers['Authorization'] = f'Bearer {settings.AI_API_KEY}'
+        payload = json.dumps({
+            'model': settings.AI_MODEL,
+            'messages': [
+                {
+                    'role': 'system',
+                    'content': (
+                        'Write one concise, factual operations insight from '
+                        'the supplied aggregate lab metrics. Do not infer '
+                        'causes or mention people.'
+                    ),
+                },
+                {'role': 'user', 'content': json.dumps(metrics)},
+            ],
+            'temperature': 0.3,
+        }).encode('utf-8')
+
+        try:
+            api_request = urllib.request.Request(
+                settings.AI_API_URL,
+                data=payload,
+                headers=headers,
+                method='POST',
+            )
+            with urllib.request.urlopen(api_request, timeout=10) as response:
+                result = json.loads(response.read().decode('utf-8'))
+        except Exception:
+            raise ApiError(
+                status.HTTP_503_SERVICE_UNAVAILABLE,
+                'AI insights are temporarily unavailable.',
+            )
+
+        try:
+            text = result['choices'][0]['message']['content']
+        except (KeyError, IndexError, TypeError):
+            text = None
+        if not isinstance(text, str) or not text.strip():
+            raise ApiError(
+                status.HTTP_503_SERVICE_UNAVAILABLE,
+                'AI insights are temporarily unavailable.',
+            )
+
+        _insight_cache['expires_at'] = time.time() + 3600
+        _insight_cache['text'] = text.strip()
+        return Response({'text': _insight_cache['text']})
 
 
 SCHEDULE_INPUT_ERROR = (

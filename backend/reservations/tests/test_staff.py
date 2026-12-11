@@ -372,7 +372,8 @@ class DashboardTests(StaffTestCase):
             self.assertEqual(
                 set(row.keys()),
                 {'id', 'userName', 'roomName', 'date', 'startTime',
-                 'endTime', 'students', 'classType', 'status'},
+                 'endTime', 'students', 'purpose', 'declineReason',
+                 'classType', 'status'},
             )
             self.assertEqual(row['status'], 'approved')
 

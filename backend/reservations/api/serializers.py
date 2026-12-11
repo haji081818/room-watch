@@ -19,10 +19,21 @@ class ReservationCreateSerializer(serializers.Serializer):
     start = serializers.CharField(max_length=8)
     end = serializers.CharField(max_length=8)
     students = serializers.IntegerField(min_value=1, max_value=1000)
+    purpose = serializers.CharField(required=True, allow_blank=True)
 
 
 class DecisionSerializer(serializers.Serializer):
     status = serializers.ChoiceField(choices=['approved', 'declined'])
+    reason = serializers.CharField(
+        required=False, allow_blank=True, default=''
+    )
+
+
+class AccountCreateSerializer(serializers.Serializer):
+    name = serializers.CharField(required=False, allow_blank=True)
+    email = serializers.CharField(required=False, allow_blank=True)
+    role = serializers.CharField(required=False, allow_blank=True)
+    password = serializers.CharField(required=False, allow_blank=True)
 
 
 class ScheduleWriteSerializer(serializers.Serializer):

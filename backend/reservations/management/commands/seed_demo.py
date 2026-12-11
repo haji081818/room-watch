@@ -14,9 +14,9 @@ class Command(BaseCommand):
 
         users_created = 0
         demos = [
-            ('Alex Faculty', 'faculty1@roomwatch.test', 'faculty123', User.Role.FACULTY),
-            ('Sam Student', 'student@roomwatch.test', 'student123', User.Role.STUDENT),
-            ('Casey Staff', 'staff@roomwatch.test', 'staff123', User.Role.STAFF),
+            ('Charlie Shane Rivera', 'faculty1@roomwatch.test', 'faculty123', User.Role.FACULTY),
+            ('Rica Leonor', 'student@roomwatch.test', 'student123', User.Role.STUDENT),
+            ('Yeki Staff', 'staff@roomwatch.test', 'staff123', User.Role.STAFF),
         ]
         for name, email, password, role in demos:
             _, created = User.objects.get_or_create(
@@ -28,6 +28,11 @@ class Command(BaseCommand):
                 },
             )
             users_created += created
+
+        # Keep the faculty display name in sync (matches seedDatabase()).
+        User.objects.filter(
+            email='faculty1@roomwatch.test', role=User.Role.FACULTY
+        ).update(full_name='Charlie Shane Rivera')
 
         rooms_created = 0
         room_data = [

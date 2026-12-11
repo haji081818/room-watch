@@ -82,15 +82,15 @@ The system will retrieve actual room availability from the database to ensure th
 
 ## Technologies
 
-| Technology   | Purpose                               |
-| ------------ | ------------------------------------- |
-| React.js     | Frontend development                  |
-| Vite         | Frontend development environment      |
-| Node.js      | Backend runtime                       |
-| Express.js   | Backend API                           |
-| MySQL        | Database management                   |
-| Gemini API   | Planned AI recommendation integration |
-| Git & GitHub | Version control and collaboration     |
+| Technology          | Purpose                               |
+| ------------------- | ------------------------------------- |
+| React.js            | Frontend development                  |
+| Vite                | Frontend development environment      |
+| Python              | Backend runtime                       |
+| Django + DRF        | Backend API (the middle man)          |
+| MySQL               | Database management                   |
+| Gemini API          | Planned AI recommendation integration |
+| Git & GitHub        | Version control and collaboration     |
 
 ---
 
@@ -104,9 +104,12 @@ RoomWatch/
 │   └── package.json
 │
 ├── backend/
-│   ├── package.json
-│   ├── package-lock.json
-│   └── server.js
+│   ├── config/              # Django project settings and URLs
+│   ├── reservations/        # Models, API views, services, tests
+│   ├── manage.py
+│   └── requirements.txt
+│
+├── legacy-express/          # Archived Express server (reference only)
 │
 ├── .gitignore
 └── README.md
@@ -118,7 +121,9 @@ RoomWatch/
 
 **Current Phase:** Frontend and API development
 
-RoomWatch includes an Express API for sign in and lab availability. Students and faculty can request and cancel reservations. Staff can approve requests and manage lab schedules and maintenance status.
+RoomWatch's backend is a Django REST API that serves the React frontend and talks to MySQL — Django is the middle man of the system. Students and faculty can sign in, check lab availability, and request and cancel reservations. Staff can approve requests and manage lab schedules, room maintenance status, and the dashboard.
+
+The old Express server is archived in `legacy-express/` for reference only; it is not part of the running system.
 
 The recommendation endpoint ranks available labs using capacity and schedule fit. AI ranking is not connected yet.
 
@@ -128,7 +133,8 @@ The recommendation endpoint ranks available labs using capacity and schedule fit
 
 ### Prerequisites
 
-- Node.js and npm
+- Node.js and npm (frontend)
+- Python 3.12+ (backend)
 - MySQL
 - Git
 - Visual Studio Code (recommended)
@@ -150,13 +156,11 @@ npm run dev
 
 Open the local URL displayed in your terminal.
 
-### 3. Set Up the Backend
+### 3. Set Up the Backend (Django API)
 
-Create the `roomwatch` database in MySQL Workbench or with `CREATE DATABASE roomwatch;`. Select that database and run `backend/db/schema.sql`. Then copy `backend/.env.example` to `backend/.env` and enter your local MySQL password.
+Create the `roomwatchdb` database in MySQL Workbench or with `CREATE DATABASE roomwatchdb;`. Select that database and run `backend/db/schema.sql`. Then copy `backend/.env.example` to `backend/.env` and enter your local MySQL password.
 
-Open another terminal:
-
-```bash
+```powershell
 cd backend
 npm install
 npm run dev
@@ -168,17 +172,9 @@ The Express API runs on:
 http://localhost:3001
 ```
 
-The first backend start adds three demo accounts and four sample computer labs when the corresponding tables are empty.
+The first backend start adds sample accounts and four computer labs when the corresponding tables are empty. In a populated database, ask staff to provide your sign-in details.
 
 The existing SQL tables do not have fields for lab maintenance or reservation cancellation labels. Those labels and schedule instructor names are held in server memory and reset when the backend restarts.
-
-Demo accounts:
-
-| Role | Email | Password |
-| --- | --- | --- |
-| Faculty | faculty1@roomwatch.test | faculty123 |
-| Student | student@roomwatch.test | student123 |
-| Staff | staff@roomwatch.test | staff123 |
 
 ---
 

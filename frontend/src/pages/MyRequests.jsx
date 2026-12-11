@@ -28,12 +28,28 @@ function MyRequests({ onNavigate }) {
   const [deleteError, setDeleteError] = useState('')
   const [loading, setLoading] = useState(true)
   const requestListRef = useRef(null)
+  const dialogRef = useRef(null)
   const scrollCleanupRef = useRef(null)
+  const dialogType = dialog?.type ?? null
+  const dialogRequestId = dialog?.request.id ?? null
 
   const load = useCallback(async () => {
     try {
       const data = await api('/reservations/mine')
-      setItems(data.reservations || [])
+      const reservations = data.reservations || []
+      setItems(reservations)
+      setDialog((current) => {
+        if (!current) return current
+        const latestRequest = reservations.find((item) => item.id === current.request.id)
+        if (!latestRequest) return null
+        if (current.type === 'cancel' && !['pending', 'approved'].includes(latestRequest.status)) {
+          return { type: 'details', request: latestRequest }
+        }
+        if (current.type === 'delete' && !['declined', 'cancelled'].includes(latestRequest.status)) {
+          return { type: 'details', request: latestRequest }
+        }
+        return { ...current, request: latestRequest }
+      })
       setError('')
       return true
     } catch (err) {
@@ -58,13 +74,48 @@ function MyRequests({ onNavigate }) {
   useEffect(() => () => scrollCleanupRef.current?.(), [])
 
   useEffect(() => {
-    if (!dialog) return undefined
-    const closeOnEscape = (event) => {
-      if (event.key === 'Escape' && !canceling && !deleting) setDialog(null)
+    if (!dialogType) return undefined
+    const dialogElement = dialogRef.current
+    const previousFocus = document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null
+    const getFocusable = () => [...(dialogElement?.querySelectorAll(
+      'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    ) ?? [])]
+    const focusable = getFocusable()
+    ;(focusable[0] ?? dialogElement)?.focus()
+
+    const handleDialogKeydown = (event) => {
+      if (event.key === 'Escape') {
+        if (!canceling && !deleting) setDialog(null)
+        return
+      }
+      if (event.key !== 'Tab' || !dialogElement) return
+
+      const currentFocusable = getFocusable()
+      const first = currentFocusable[0]
+      const last = currentFocusable[currentFocusable.length - 1]
+      if (!first || !last) {
+        event.preventDefault()
+        dialogElement.focus()
+      } else if (!dialogElement.contains(document.activeElement)) {
+        event.preventDefault()
+        first.focus()
+      } else if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first.focus()
+      }
     }
-    window.addEventListener('keydown', closeOnEscape)
-    return () => window.removeEventListener('keydown', closeOnEscape)
-  }, [dialog, canceling, deleting])
+
+    window.addEventListener('keydown', handleDialogKeydown)
+    return () => {
+      window.removeEventListener('keydown', handleDialogKeydown)
+      if (previousFocus?.isConnected) previousFocus.focus()
+    }
+  }, [dialogType, dialogRequestId, canceling, deleting])
 
   const counts = useMemo(() => (items || []).reduce((totals, request) => {
     totals[request.status] = (totals[request.status] || 0) + 1
@@ -108,6 +159,10 @@ function MyRequests({ onNavigate }) {
   }
 
   const deleteRequest = async (request) => {
+    if (!['declined', 'cancelled'].includes(request.status)) {
+      setDeleteError('Only declined or cancelled requests can be deleted.')
+      return
+    }
     setDeleting(true)
     setDeleteError('')
     setSuccess('')
@@ -123,109 +178,117 @@ function MyRequests({ onNavigate }) {
     }
   }
 
-  const activeRequest = dialog?.request
+  const activeRequest = dialog
+    ? items === null
+      ? dialog.request
+      : items.find((item) => item.id === dialog.request.id) ?? null
+    : null
   const declineReason = activeRequest?.declineReason || activeRequest?.decisionReason || activeRequest?.rejectionReason
 
   return (
     <section className="my-requests-page">
-      <header className="page-head">
-        <p className="eyebrow">RESERVATION TRACKING</p>
-        <h1 className="page-title">My Requests</h1>
-        <p className="page-sub">Track your laboratory reservation requests and check their approval status.</p>
-      </header>
+      <div className="my-requests-content">
+        <header className="page-head">
+          <p className="eyebrow">RESERVATION TRACKING</p>
+          <h1 className="page-title">My Requests</h1>
+          <p className="page-sub">Track your laboratory reservation requests and check their approval status.</p>
+        </header>
 
-      {error && (
-        <div className="alert requests-alert" role="alert">
-          <span>{error}</span>
-          {items === null && <button className="link-btn" type="button" onClick={() => { setLoading(true); load() }}>Try again</button>}
-        </div>
-      )}
-      {success && <p className="notice requests-notice" role="status">{success}</p>}
+        {error && (
+          <div className="alert requests-alert" role="alert">
+            <span>{error}</span>
+            {items === null && <button className="link-btn" type="button" onClick={() => { setLoading(true); load() }}>Try again</button>}
+          </div>
+        )}
+        {success && <p className="notice requests-notice" role="status">{success}</p>}
 
-      {items === null && loading ? (
-        <p className="requests-loading" role="status">Loading your requests...</p>
-      ) : items !== null && (
-        <>
-          <section className="request-summary-grid" aria-label="Reservation summary">
-            {SUMMARY.map(({ key, label }) => (
-              <article className={`request-summary-card request-summary-${key}`} key={key}>
-                <span className="request-summary-label">{label}</span>
-                <strong>{counts[key] || 0}</strong>
-              </article>
-            ))}
-          </section>
+        {items === null && loading ? (
+          <p className="requests-loading" role="status">Loading your requests...</p>
+        ) : items !== null && (
+          <>
+            <section className="request-summary-grid" aria-label="Reservation summary">
+              {SUMMARY.map(({ key, label }) => (
+                <article className={`request-summary-card request-summary-${key}`} key={key}>
+                  <span className="request-summary-label">{label}</span>
+                  <strong>{counts[key] || 0}</strong>
+                </article>
+              ))}
+            </section>
 
-          <section ref={requestListRef} className="request-list-section" aria-labelledby="requests-list-title">
-            <div className="request-list-heading">
-              <div>
-                <h2 id="requests-list-title">Reservation history</h2>
-                <p>Review and manage your requests</p>
+            <section ref={requestListRef} className="request-list-section" aria-labelledby="requests-list-title">
+              <div className="request-list-heading">
+                <div>
+                  <h2 id="requests-list-title">Reservation history</h2>
+                  <p>Review and manage your requests</p>
+                </div>
+                <span className="request-total">{items.length} {items.length === 1 ? 'request' : 'requests'}</span>
               </div>
-              <span className="request-total">{items.length} {items.length === 1 ? 'request' : 'requests'}</span>
-            </div>
 
-            <div className="request-filter-list" role="group" aria-label="Filter reservations by status">
-              {FILTERS.map(({ key, label }) => {
-                const number = key === 'all' ? items.length : counts[key] || 0
-                return (
-                  <button
-                    className={`request-filter${filter === key ? ' active' : ''}`}
-                    type="button"
-                    key={key}
-                    aria-pressed={filter === key}
-                    onClick={() => selectFilter(key)}
-                  >
-                    <span>{label}</span>
-                    <span className="request-filter-count">{number}</span>
+              <div className="request-filter-list" role="group" aria-label="Filter reservations by status">
+                {FILTERS.map(({ key, label }) => {
+                  const number = key === 'all' ? items.length : counts[key] || 0
+                  return (
+                    <button
+                      className={`request-filter${filter === key ? ' active' : ''}`}
+                      type="button"
+                      key={key}
+                      aria-pressed={filter === key}
+                      onClick={() => selectFilter(key)}
+                    >
+                      <span>{label}</span>
+                      <span className="request-filter-count">{number}</span>
+                    </button>
+                  )
+                })}
+              </div>
+
+              {filteredItems.length > 0 ? (
+                <div className="request-card-list" aria-live="polite">
+                  {filteredItems.map((request) => (
+                    <MyRequestCard
+                      key={request.id}
+                      request={request}
+                      onViewDetails={() => setDialog({ type: 'details', request })}
+                      onViewReason={() => setDialog({ type: 'reason', request })}
+                      onCancel={() => setDialog({ type: 'cancel', request })}
+                      onDelete={() => {
+                        setDeleteError('')
+                        setDialog({ type: 'delete', request })
+                      }}
+                      onFindAnother={() => onNavigate?.('find')}
+                    />
+                  ))}
+                </div>
+              ) : items.length === 0 ? (
+                <div className="card requests-empty-state">
+                  <h3>You haven't submitted any reservation requests yet.</h3>
+                  <p>Find an available room for your next class or activity.</p>
+                  <button className="btn btn-primary" type="button" onClick={() => onNavigate?.('find')}>
+                    Find an Available Room
                   </button>
-                )
-              })}
-            </div>
-
-            {filteredItems.length > 0 ? (
-              <div className="request-card-list" aria-live="polite">
-                {filteredItems.map((request) => (
-                  <MyRequestCard
-                    key={request.id}
-                    request={request}
-                    onViewDetails={() => setDialog({ type: 'details', request })}
-                    onViewReason={() => setDialog({ type: 'reason', request })}
-                    onCancel={() => setDialog({ type: 'cancel', request })}
-                    onDelete={() => {
-                      setDeleteError('')
-                      setDialog({ type: 'delete', request })
-                    }}
-                    onFindAnother={() => onNavigate?.('find')}
-                  />
-                ))}
-              </div>
-            ) : items.length === 0 ? (
-              <div className="card requests-empty-state">
-                <h3>You haven't submitted any reservation requests yet.</h3>
-                <p>Find an available room for your next class or activity.</p>
-                <button className="btn btn-primary" type="button" onClick={() => onNavigate?.('find')}>
-                  Find an Available Lab
-                </button>
-              </div>
-            ) : (
-              <div className="card requests-empty-state requests-filter-empty" role="status">
-                <h3>No reservations found under this status.</h3>
-                <button className="link-btn" type="button" onClick={() => setFilter('all')}>
-                  Show all requests
-                </button>
-              </div>
-            )}
-          </section>
-        </>
-      )}
+                </div>
+              ) : (
+                <div className="card requests-empty-state requests-filter-empty" role="status">
+                  <h3>No reservations found under this status.</h3>
+                  <button className="link-btn" type="button" onClick={() => setFilter('all')}>
+                    Show all requests
+                  </button>
+                </div>
+              )}
+            </section>
+          </>
+        )}
+      </div>
 
       {dialog && activeRequest && (
         <div className="request-dialog-backdrop" onClick={() => !canceling && !deleting && setDialog(null)}>
           <section
+            ref={dialogRef}
             className="request-dialog"
             role="dialog"
             aria-modal="true"
             aria-labelledby="request-dialog-title"
+            tabIndex={-1}
             onClick={(event) => event.stopPropagation()}
           >
             {dialog.type === 'delete' ? (
@@ -274,6 +337,7 @@ function MyRequests({ onNavigate }) {
                   <div><dt>Time</dt><dd>{timeRange(activeRequest.startTime, activeRequest.endTime)}</dd></div>
                   <div><dt>Students</dt><dd>{activeRequest.students}</dd></div>
                   <div><dt>Room type</dt><dd>{activeRequest.classType}</dd></div>
+                  <div><dt>Purpose</dt><dd>{activeRequest.purpose || 'Purpose not provided.'}</dd></div>
                 </dl>
                 <div className="request-dialog-actions">
                   <button className="btn btn-primary" type="button" onClick={() => setDialog(null)}>Close</button>

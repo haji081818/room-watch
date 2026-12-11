@@ -60,6 +60,10 @@ function MyRequestCard({ request, onViewDetails, onViewReason, onCancel, onDelet
         </div>
       </div>
 
+      <p className="request-purpose">
+        <strong>Purpose:</strong> {request.purpose || 'Purpose not provided.'}
+      </p>
+
       <div className={`request-status-message request-status-message-${status}`} role="status">
         <span className="request-status-mark" aria-hidden="true" />
         <span>{statusCopy}</span>
@@ -77,7 +81,7 @@ function MyRequestCard({ request, onViewDetails, onViewReason, onCancel, onDelet
           <button className="request-text-action" type="button" onClick={onViewReason}>View reason</button>
         )}
         {status === 'declined' && (
-          <button className="btn btn-primary" type="button" onClick={onFindAnother}>Find another lab</button>
+          <button className="btn btn-primary" type="button" onClick={onFindAnother}>Find another room</button>
         )}
         {['declined', 'cancelled'].includes(status) && (
           <button className="btn btn-danger" type="button" onClick={onDelete}>Delete request</button>

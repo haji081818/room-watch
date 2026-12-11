@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useState } from "react";
 import { api } from "../api.js";
+import { fmtDate } from "../utils.js";
 import { TextLoader } from "generative-loaders";
 import "generative-loaders/styles.css";
 
@@ -7,21 +8,23 @@ const STATUS = {
   free: { label: "Free", className: "free" },
   inuse: { label: "In use", className: "in-use" },
   reserved: { label: "Reserved", className: "reserved" },
+  pending: { label: "Pending approval", className: "pending" },
   maintenance: { label: "Maintenance", className: "maintenance" },
 };
 
 const DESTINATIONS = [
   {
     number: "01",
-    title: "Find a lab",
+    title: "Find a room",
     description:
       "Enter your schedule and class size. Get the free labs ranked by best fit.",
-    badge: "AI ranked",
+    badge: "Rule ranked",
   },
   {
     number: "02",
     title: "Availability",
-    description: "See which labs are free, in use or reserved right now.",
+    description:
+      "See which labs are free, in use, reserved, or pending approval.",
     badge: "Updates every 30 seconds",
   },
   {
@@ -53,7 +56,7 @@ const HOME_TITLE_WORDS = [
   "Find",
   "a",
   "computer",
-  "lab",
+  "room",
   "that",
   "fits",
   "your",
@@ -101,7 +104,7 @@ function Home({ onNavigate }) {
           <p className="home-eyebrow">COT Comlab · Room Reservation System</p>
           <h1
             id="home-title"
-            aria-label="Find a computer lab that fits your class."
+            aria-label="Find a computer room that fits your class."
           >
             <span className="text-loader" aria-hidden="true">
               {HOME_TITLE_WORDS.map((word, index) => (
@@ -127,7 +130,7 @@ function Home({ onNavigate }) {
               type="button"
               onClick={() => onNavigate("find")}
             >
-              Find a lab
+              Find a room
             </button>
             <button
               className="home-button home-button-secondary"
@@ -183,22 +186,63 @@ function Home({ onNavigate }) {
           {rooms?.length > 0 && (
             <div className="home-lab-list">
               {rooms.map((room) => {
-                const status = STATUS[room.state] || {
+                const status = STATUS[room.badgeState || room.state] || {
                   label: room.badge || "Status unavailable",
                   className: "unknown",
                 };
+                const hasUpcomingReservedBlock =
+                  room.nextBlock?.state === "reserved" ||
+                  room.nextUpcomingReservation?.status === "approved";
+                const hasUpcomingPendingBlock =
+                  room.nextBlock?.state === "pending" ||
+                  room.nextUpcomingReservation?.status === "pending";
                 return (
-                  <article className="home-lab-row" key={room.id}>
+                  <article
+                    className={`home-lab-row${hasUpcomingReservedBlock ? " home-lab-row-upcoming-reserved" : ""}${hasUpcomingPendingBlock ? " home-lab-row-upcoming-pending" : ""}`}
+                    key={room.id}
+                  >
                     <div className="home-lab-main">
                       <h3>{room.name}</h3>
                       <span>{room.seats} seats</span>
-                      <p>{room.note || `${room.computers} computers`}</p>
+                      <p>
+                        {room.noteLead && room.nextBlock ? (
+                          <>
+                            {room.noteLead} · Next:{" "}
+                            <span
+                              className={`home-next-block home-next-block-${room.nextBlock.state}`}
+                            >
+                              {room.nextBlock.label} {room.nextBlock.start} to{" "}
+                              {room.nextBlock.end}
+                            </span>
+                          </>
+                        ) : (
+                          room.note || `${room.computers} computers`
+                        )}
+                      </p>
+                      {room.nextUpcomingReservation && (
+                        <p
+                          className={`home-next-reservation home-next-reservation-${room.nextUpcomingReservation.status}`}
+                        >
+                          <span className="home-next-reservation-label">
+                            {room.nextUpcomingReservation.status === "approved"
+                              ? "Next reservation"
+                              : "Pending request"}
+                          </span>
+                          <span
+                            className={`home-next-reservation-details home-next-reservation-details-${room.nextUpcomingReservation.status}`}
+                          >
+                            {fmtDate(room.nextUpcomingReservation.date)} ·{" "}
+                            {room.nextUpcomingReservation.start} to{" "}
+                            {room.nextUpcomingReservation.end}
+                          </span>
+                        </p>
+                      )}
                     </div>
                     <span
                       className={`home-status home-status-${status.className}`}
                     >
                       <span className="home-status-dot" aria-hidden="true" />
-                      {status.label}
+                      {room.badge || status.label}
                     </span>
                   </article>
                 );

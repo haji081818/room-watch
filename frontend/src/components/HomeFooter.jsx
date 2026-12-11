@@ -1,12 +1,12 @@
 const PAGE_LINKS = [
-  { page: 'find', label: 'Find a lab' },
+  { page: 'find', label: 'Find a room' },
   { page: 'availability', label: 'Availability' },
   { page: 'requests', label: 'My requests' },
 ]
 
-function HomeFooter({ onNavigate }) {
+function HomeFooter({ onNavigate, variant = 'home' }) {
   return (
-    <footer className="home-footer">
+    <footer className={`home-footer${variant === 'page' ? ' home-footer-page' : ''}`}>
       <div className="home-footer-inner">
         <div className="home-footer-columns">
           <div className="home-footer-brand">

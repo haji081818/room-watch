@@ -1,11 +1,33 @@
-from django.db import models
-
-# Create your models here.
 from django.conf import settings
-from django.contrib.auth.models import AbstractUser
+from django.contrib.auth.models import AbstractUser, BaseUserManager
 from django.core.validators import MinValueValidator
 from django.db import models
 from django.db.models import F, Q
+
+
+class UserManager(BaseUserManager):
+    """Manager for the custom User model. Email is the login field."""
+
+    use_in_migrations = True
+
+    def create_user(self, email, password=None, **extra_fields):
+        if not email:
+            raise ValueError('Users must have an email address.')
+        email = self.normalize_email(email).lower()
+        user = self.model(email=email, **extra_fields)
+        user.set_password(password)
+        user.save(using=self._db)
+        return user
+
+    def create_superuser(self, email, password=None, **extra_fields):
+        extra_fields.setdefault('is_staff', True)
+        extra_fields.setdefault('is_superuser', True)
+        extra_fields.setdefault('role', User.Role.STAFF)
+        if extra_fields.get('is_staff') is not True:
+            raise ValueError('Superuser must have is_staff=True.')
+        if extra_fields.get('is_superuser') is not True:
+            raise ValueError('Superuser must have is_superuser=True.')
+        return self.create_user(email, password, **extra_fields)
 
 
 class User(AbstractUser):
@@ -16,17 +38,30 @@ class User(AbstractUser):
         FACULTY = "faculty", "Faculty"
         STAFF = "staff", "Staff"
 
+    objects = UserManager()
+
     user_id = models.AutoField(primary_key=True)
     full_name = models.CharField(max_length=100)
     email = models.EmailField(max_length=150, unique=True)
     role = models.CharField(max_length=10, choices=Role.choices)
 
-    # Django's AbstractUser already provides username, password (stored hashed),
+    username = None
+    first_name = None
+    last_name = None
+
+    USERNAME_FIELD = 'email'
+    REQUIRED_FIELDS = ['full_name', 'role']
+
+    # Django's AbstractUser already provides password (stored hashed),
     # is_active, is_staff (admin-site access) and is_superuser.
-    REQUIRED_FIELDS = ["email", "full_name", "role"]
 
     class Meta:
         db_table = "users"
+
+    def save(self, *args, **kwargs):
+        if self.email:
+            self.email = self.email.strip().lower()
+        super().save(*args, **kwargs)
 
     @property
     def is_staff_role(self):
@@ -40,11 +75,18 @@ class User(AbstractUser):
 class Room(models.Model):
     """ERD: Room."""
 
+    class Status(models.TextChoices):
+        ACTIVE = "active", "Active"
+        MAINTENANCE = "maintenance", "Maintenance"
+
     room_id = models.AutoField(primary_key=True)
     room_number = models.CharField(max_length=20, unique=True)
     seats = models.PositiveIntegerField()
     computers = models.PositiveIntegerField()
     capacity = models.PositiveIntegerField(validators=[MinValueValidator(1)])
+    status = models.CharField(
+        max_length=20, choices=Status.choices, default=Status.ACTIVE
+    )
 
     class Meta:
         db_table = "rooms"
@@ -57,8 +99,8 @@ class ClassSchedule(models.Model):
     """ERD: Class Schedule. Weekly recurring, valid for one semester and school year."""
 
     class Semester(models.TextChoices):
-        FIRST = "1st", "1st Semester"
-        SECOND = "2nd", "2nd Semester"
+        FIRST = "First Semester", "First Semester"
+        SECOND = "Second Semester", "Second Semester"
         SUMMER = "Summer", "Summer"
 
     class Day(models.IntegerChoices):
@@ -77,6 +119,7 @@ class ClassSchedule(models.Model):
     )
     section = models.CharField(max_length=50)
     student_count = models.PositiveIntegerField(validators=[MinValueValidator(1)])
+    instructor = models.CharField(max_length=100, blank=True, default="")
     day_of_week = models.PositiveSmallIntegerField(choices=Day.choices)
     start_time = models.TimeField()
     end_time = models.TimeField()
@@ -113,6 +156,7 @@ class Reservation(models.Model):
         PENDING = "pending", "Pending"
         APPROVED = "approved", "Approved"
         DECLINED = "declined", "Declined"
+        CANCELLED = "cancelled", "Cancelled"
 
     reserve_id = models.AutoField(primary_key=True)
     # Submitted by exactly one user (Rules 1 and 2). Column name: user_id
@@ -127,9 +171,19 @@ class Reservation(models.Model):
     start_time = models.TimeField()
     end_time = models.TimeField()
     student_count = models.PositiveIntegerField(validators=[MinValueValidator(1)])
+    purpose = models.CharField(max_length=120, blank=True, default='')
     status = models.CharField(
         max_length=10, choices=Status.choices, default=Status.PENDING
     )
+    decline_reason = models.CharField(max_length=500, null=True, blank=True)
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='reviewed_reservations',
+    )
+    reviewed_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         db_table = "reservations"
@@ -147,3 +201,20 @@ class Reservation(models.Model):
 
     def __str__(self):
         return f"Reservation {self.reserve_id}: {self.room} on {self.request_date}"
+
+
+class AuthToken(models.Model):
+    """Opaque bearer token for the API. Only the SHA-256 hash is stored."""
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="auth_tokens"
+    )
+    key_hash = models.CharField(max_length=64, unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField(db_index=True)
+
+    class Meta:
+        db_table = "auth_tokens"
+
+    def __str__(self):
+        return f"AuthToken for {self.user_id} (expires {self.expires_at})"

@@ -6,12 +6,16 @@ const STATUS_CARDS = [
   { key: "free", label: "Free", tone: "free" },
   { key: "inuse", label: "In Use", tone: "inuse" },
   { key: "reserved", label: "Reserved", tone: "reserved" },
+  { key: "pending", label: "Pending approval", tone: "pending" },
   { key: "maintenance", label: "Maintenance", tone: "maintenance" },
 ];
 
 function Availability() {
   const [snapshot, setSnapshot] = useState(null);
   const [error, setError] = useState("");
+  const [lastUpdated, setLastUpdated] = useState(null);
+  const [retrying, setRetrying] = useState(false);
+  const [retryKey, setRetryKey] = useState(0);
 
   useEffect(() => {
     let alive = true;
@@ -20,10 +24,14 @@ function Availability() {
         .then((data) => {
           if (!alive) return;
           setSnapshot(data);
+          setLastUpdated(new Date());
           setError("");
         })
         .catch((err) => {
           if (alive) setError(err.message);
+        })
+        .finally(() => {
+          if (alive) setRetrying(false);
         });
     };
 
@@ -33,7 +41,7 @@ function Availability() {
       alive = false;
       clearInterval(timer);
     };
-  }, []);
+  }, [retryKey]);
 
   const rooms = snapshot?.rooms ?? [];
   const date = snapshot?.date;
@@ -45,7 +53,8 @@ function Availability() {
         year: "numeric",
       })
     : "";
-  const count = (state) => rooms.filter((room) => room.state === state).length;
+  const count = (state) =>
+    rooms.filter((room) => (room.badgeState || room.state) === state).length;
 
   return (
     <section className="availability-page">
@@ -59,9 +68,31 @@ function Availability() {
       </header>
 
       {error && (
-        <p className="alert" role="alert">
-          {error}
-        </p>
+        <div className="alert availability-error">
+          <div className="availability-error-copy" role="alert">
+            <span>{error}</span>
+            {snapshot && lastUpdated && (
+              <span className="availability-stale">
+                Showing the last successful update from{" "}
+                {lastUpdated.toLocaleTimeString("en-US", {
+                  hour: "numeric",
+                  minute: "2-digit",
+                })}. Availability may be out of date.
+              </span>
+            )}
+          </div>
+          <button
+            className="link-btn availability-retry"
+            type="button"
+            disabled={retrying}
+            onClick={() => {
+              setRetrying(true);
+              setRetryKey((current) => current + 1);
+            }}
+          >
+            {retrying ? "Retrying…" : "Try again"}
+          </button>
+        </div>
       )}
       {!snapshot && !error && (
         <p className="empty" role="status">

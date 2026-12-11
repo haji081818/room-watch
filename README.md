@@ -181,6 +181,7 @@ The API runs on `http://127.0.0.1:8000`. The frontend's Vite dev server proxies 
 ## Academic Information
 
 **CC316** – Applications Development and Emerging Technologies
+
 **PC316** – Systems Integration and Architecture 
 **PC317** – Introduction to Human Computing
 **PC3180** – Database Management 

@@ -15,7 +15,7 @@ const STATUS = {
 const DESTINATIONS = [
   {
     number: "01",
-    title: "Find a lab",
+    title: "Find a room",
     description:
       "Enter your schedule and class size. Get the free labs ranked by best fit.",
     badge: "Rule ranked",
@@ -56,7 +56,7 @@ const HOME_TITLE_WORDS = [
   "Find",
   "a",
   "computer",
-  "lab",
+  "room",
   "that",
   "fits",
   "your",
@@ -104,7 +104,7 @@ function Home({ onNavigate }) {
           <p className="home-eyebrow">COT Comlab · Room Reservation System</p>
           <h1
             id="home-title"
-            aria-label="Find a computer lab that fits your class."
+            aria-label="Find a computer room that fits your class."
           >
             <span className="text-loader" aria-hidden="true">
               {HOME_TITLE_WORDS.map((word, index) => (
@@ -130,7 +130,7 @@ function Home({ onNavigate }) {
               type="button"
               onClick={() => onNavigate("find")}
             >
-              Find a lab
+              Find a room
             </button>
             <button
               className="home-button home-button-secondary"

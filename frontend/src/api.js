@@ -1,4 +1,4 @@
-const BASE = import.meta.env.VITE_API_URL || '/api'
+const BASE = '/api'
 const KEY = 'rw_token'
 
 export const getToken = () => localStorage.getItem(KEY)

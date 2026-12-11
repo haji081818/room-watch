@@ -199,7 +199,7 @@ Each group member contributes to the RoomWatch project through development, data
 | Member                | Contribution                           | Commit Status |
 | --------------------- | -------------------------------------- | ------------- |
 | Jahred Inguito        | Project setup and README documentation | Completed     |
-| Xyril Xian Ogario     | To be updated                          | Pending       |
+| Xyril Xian Ogario     | UI/UX and Frontend Setup               | Completed     |
 | Lester Batucan        | To be updated                          | Pending       |
 | Edgil Manjac          | To be updated                          | Pending       |
 | Kent Ivan Lubas       | Database Tables Setup                  | Completed     |

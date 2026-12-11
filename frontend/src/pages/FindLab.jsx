@@ -299,7 +299,7 @@ function FindLab({ onNavigate }) {
           />
         </label>
         <label className="field">
-          Student
+          Students
           <input
             type="number"
             min="1"

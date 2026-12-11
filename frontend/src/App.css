@@ -3371,6 +3371,54 @@
 .staff-account-list {
   display: grid;
 }
+.staff-account-create {
+  margin-bottom: 16px;
+}
+.staff-accounts-tools + .staff-filter-list,
+.staff-reservations-heading + .staff-filter-list {
+  margin: 14px 0;
+}
+.staff-account-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 12px;
+  margin-top: 14px;
+}
+.staff-account-form label {
+  display: grid;
+  gap: 6px;
+  color: #9aa4bd;
+  font-size: 12px;
+}
+.staff-account-form input,
+.staff-account-form select {
+  width: 100%;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 8px;
+  background: #0c1120;
+  color: #e8ecf6;
+  font: inherit;
+  font-size: 14px;
+}
+.staff-account-form input:focus-visible,
+.staff-account-form select:focus-visible {
+  outline: 2px solid #2dd4bf;
+  outline-offset: 2px;
+}
+.staff-account-form .staff-actions,
+.staff-account-form-error {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.staff-account-form-error {
+  color: #fca5a5;
+  font-size: 13px;
+}
+.staff-accounts-tools > .staff-button + .staff-button {
+  flex: none;
+}
 .staff-account-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(80px, 0.35fr) auto minmax(170px, auto);
@@ -3458,7 +3506,8 @@
     align-items: stretch;
   }
   .staff-accounts-tools .staff-account-search,
-  .staff-accounts-tools > .staff-button {
+  .staff-accounts-tools > .staff-button,
+  .staff-accounts-tools > .staff-button + .staff-button {
     width: 100%;
   }
 }

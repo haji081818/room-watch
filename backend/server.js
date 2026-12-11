@@ -397,6 +397,41 @@ app.get(
   }),
 );
 
+app.post(
+  "/api/staff/accounts",
+  requireStaff,
+  route(async (req, res) => {
+    const name = String(req.body?.name || "").trim();
+    const email = String(req.body?.email || "")
+      .trim()
+      .toLowerCase();
+    const password = String(req.body?.password || "");
+    const role = String(req.body?.role || "");
+    if (!name || name.length > 100)
+      throw fail(400, "Enter a name of up to 100 characters.");
+    if (email.length > 150 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+      throw fail(400, "Enter a valid email address.");
+    if (password.length < 8)
+      throw fail(400, "Use a password with at least 8 characters.");
+    if (!["student", "faculty", "staff"].includes(role))
+      throw fail(400, "Choose student, faculty, or staff.");
+
+    try {
+      const [result] = await pool.execute(
+        "INSERT INTO users (full_name, email, password_hash, role) VALUES (?, ?, ?, ?)",
+        [name, email, makePassword(password), role],
+      );
+      res.status(201).json({
+        account: { id: result.insertId, name, email, role, active: true },
+      });
+    } catch (error) {
+      if (error.code === "ER_DUP_ENTRY")
+        throw fail(409, "An account with that email already exists.");
+      throw error;
+    }
+  }),
+);
+
 app.put(
   "/api/staff/accounts/:id/deactivate",
   requireStaff,

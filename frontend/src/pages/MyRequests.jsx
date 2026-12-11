@@ -45,6 +45,9 @@ function MyRequests({ onNavigate }) {
         if (current.type === 'cancel' && !['pending', 'approved'].includes(latestRequest.status)) {
           return { type: 'details', request: latestRequest }
         }
+        if (current.type === 'delete' && !['declined', 'cancelled'].includes(latestRequest.status)) {
+          return { type: 'details', request: latestRequest }
+        }
         return { ...current, request: latestRequest }
       })
       setError('')
@@ -156,6 +159,10 @@ function MyRequests({ onNavigate }) {
   }
 
   const deleteRequest = async (request) => {
+    if (!['declined', 'cancelled'].includes(request.status)) {
+      setDeleteError('Only declined or cancelled requests can be deleted.')
+      return
+    }
     setDeleting(true)
     setDeleteError('')
     setSuccess('')
@@ -257,7 +264,7 @@ function MyRequests({ onNavigate }) {
                   <h3>You haven't submitted any reservation requests yet.</h3>
                   <p>Find an available room for your next class or activity.</p>
                   <button className="btn btn-primary" type="button" onClick={() => onNavigate?.('find')}>
-                    Find an Available Lab
+                    Find an Available Room
                   </button>
                 </div>
               ) : (

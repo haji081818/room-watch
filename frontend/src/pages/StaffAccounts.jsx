@@ -2,10 +2,20 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api.js'
 
 const REFRESH_INTERVAL = 30000
+const ROLE_FILTERS = [
+  ['all', 'All'],
+  ['student', 'Students'],
+  ['faculty', 'Faculty'],
+  ['staff', 'Staff'],
+]
+const EMPTY_FORM = { name: '', email: '', role: 'student', password: '' }
 
 function StaffAccounts({ user }) {
   const [accounts, setAccounts] = useState([])
   const [search, setSearch] = useState('')
+  const [roleFilter, setRoleFilter] = useState('all')
+  const [form, setForm] = useState(null)
+  const [formError, setFormError] = useState('')
   const [confirmingId, setConfirmingId] = useState(null)
   const [loading, setLoading] = useState(true)
   const [hasLoaded, setHasLoaded] = useState(false)
@@ -61,13 +71,37 @@ function StaffAccounts({ user }) {
 
   const visibleAccounts = useMemo(() => {
     const term = search.trim().toLowerCase()
-    if (!term) return accounts
-    return accounts.filter((account) =>
-      [account.name, account.email, account.role].some((value) =>
-        value.toLowerCase().includes(term),
-      ),
+    return accounts.filter(
+      (account) =>
+        (roleFilter === 'all' || account.role === roleFilter) &&
+        [account.name, account.email, account.role].some((value) =>
+          value.toLowerCase().includes(term),
+        ),
     )
-  }, [accounts, search])
+  }, [accounts, search, roleFilter])
+
+  const updateForm = (field) => (event) =>
+    setForm((current) => ({ ...current, [field]: event.target.value }))
+
+  const createAccount = async (event) => {
+    event.preventDefault()
+    setWorking(true)
+    setFormError('')
+    setToast('')
+    try {
+      const { account } = await api('/staff/accounts', { method: 'POST', body: form })
+      setAccounts((current) => [...current, account])
+      setForm(null)
+      setSearch('')
+      setRoleFilter('all')
+      setToast(`Account created for ${account.name}.`)
+      await refresh()
+    } catch (err) {
+      setFormError(err.message)
+    } finally {
+      setWorking(false)
+    }
+  }
 
   const deactivate = async (account) => {
     setWorking(true)
@@ -95,7 +129,7 @@ function StaffAccounts({ user }) {
       <header className="staff-hero">
         <p className="staff-eyebrow">COT Comlab · Staff</p>
         <h1>Accounts</h1>
-        <p>View accounts provided by staff and deactivate access when needed.</p>
+        <p>Create accounts and deactivate access when needed.</p>
       </header>
 
       {toast && <p className="staff-toast staff-toast-success" role="status">{toast}</p>}
@@ -116,6 +150,43 @@ function StaffAccounts({ user }) {
             Retry
           </button>
         </div>
+      )}
+
+      {form && (
+        <section className="staff-card staff-account-create" aria-labelledby="create-account-heading">
+          <h2 id="create-account-heading">New account</h2>
+          <form className="staff-account-form" onSubmit={createAccount}>
+            <label>
+              <span>Full name</span>
+              <input value={form.name} onChange={updateForm('name')} maxLength={100} required autoFocus />
+            </label>
+            <label>
+              <span>Email</span>
+              <input type="email" value={form.email} onChange={updateForm('email')} maxLength={150} autoComplete="off" required />
+            </label>
+            <label>
+              <span>Role</span>
+              <select value={form.role} onChange={updateForm('role')}>
+                <option value="student">Student</option>
+                <option value="faculty">Faculty</option>
+                <option value="staff">Staff</option>
+              </select>
+            </label>
+            <label>
+              <span>Password (8+ characters)</span>
+              <input type="password" value={form.password} onChange={updateForm('password')} minLength={8} autoComplete="new-password" required />
+            </label>
+            {formError && <p className="staff-account-form-error" role="alert">{formError}</p>}
+            <div className="staff-actions">
+              <button type="submit" className="staff-button staff-button-primary" disabled={working}>
+                {working ? 'Creating…' : 'Create account'}
+              </button>
+              <button type="button" className="staff-button staff-button-secondary" disabled={working} onClick={() => setForm(null)}>
+                Cancel
+              </button>
+            </div>
+          </form>
+        </section>
       )}
 
       <section className="staff-card" aria-labelledby="accounts-heading">
@@ -147,7 +218,36 @@ function StaffAccounts({ user }) {
             >
               {refreshing ? 'Refreshing…' : 'Refresh'}
             </button>
+            <button
+              type="button"
+              className="staff-button staff-button-primary"
+              disabled={working || Boolean(form)}
+              onClick={() => {
+                setForm(EMPTY_FORM)
+                setFormError('')
+                setToast('')
+              }}
+            >
+              Add account
+            </button>
           </div>
+        </div>
+
+        <div className="staff-filter-list" role="group" aria-label="Filter accounts by role">
+          {ROLE_FILTERS.map(([role, label]) => (
+            <button
+              type="button"
+              key={role}
+              className={`staff-button${roleFilter === role ? ' staff-button-primary' : ' staff-button-secondary'}`}
+              aria-pressed={roleFilter === role}
+              onClick={() => {
+                setConfirmingId(null)
+                setRoleFilter(role)
+              }}
+            >
+              {label}
+            </button>
+          ))}
         </div>
 
         {loading && !hasLoaded ? (
@@ -212,7 +312,7 @@ function StaffAccounts({ user }) {
             })}
           </div>
         ) : (
-          <p className="staff-empty" role="status">No accounts match your search.</p>
+          <p className="staff-empty" role="status">No accounts match your search or filter.</p>
         )}
       </section>
     </section>

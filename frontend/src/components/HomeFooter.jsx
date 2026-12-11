@@ -1,5 +1,5 @@
 const PAGE_LINKS = [
-  { page: 'find', label: 'Find a lab' },
+  { page: 'find', label: 'Find a room' },
   { page: 'availability', label: 'Availability' },
   { page: 'requests', label: 'My requests' },
 ]

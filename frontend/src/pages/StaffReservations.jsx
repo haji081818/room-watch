@@ -3,7 +3,7 @@ import { api } from '../api.js'
 import StaffDeclineForm from '../components/StaffDeclineForm.jsx'
 import { fmtDate, timeRange } from '../utils.js'
 
-const FILTERS = ['all', 'pending', 'approved', 'declined']
+const FILTERS = ['all', 'pending', 'approved', 'declined', 'cancelled']
 
 function StaffReservations() {
   const [reservations, setReservations] = useState([])
@@ -124,6 +124,13 @@ function StaffReservations() {
   }
 
   const deleteReservation = async (id) => {
+    const reservation = reservations.find((item) => item.id === id)
+    if (!reservation || !['declined', 'cancelled'].includes(reservation.status)) {
+      setToastClosing(false)
+      setToast({ kind: 'error', message: 'Only declined or cancelled reservations can be deleted.' })
+      setConfirmDeleteId(null)
+      return
+    }
     setWorking(`${id}-delete`)
     setToast(null)
     setToastClosing(false)
@@ -247,7 +254,7 @@ function StaffReservations() {
                   <p><strong>Purpose:</strong> {reservation.purpose || 'Purpose not provided.'}</p>
                 </div>
                 <div className="staff-actions">
-                  {confirmDeleteId === reservation.id ? (
+                  {confirmDeleteId === reservation.id && ['declined', 'cancelled'].includes(reservation.status) ? (
                     <div className="staff-delete-confirm" role="group" aria-label="Confirm reservation deletion">
                       <p>
                         Permanently delete {reservation.roomName} for {reservation.userName}?
@@ -313,18 +320,20 @@ function StaffReservations() {
                           {reservation.status[0].toUpperCase()}{reservation.status.slice(1)}
                         </span>
                       )}
-                      <button
-                        type="button"
-                        className="staff-button staff-button-danger"
-                        disabled={Boolean(working)}
-                        aria-label={`Delete reservation for ${reservation.userName}`}
-                        onClick={(event) => {
-                          deleteTriggerRef.current = event.currentTarget
-                          setConfirmDeleteId(reservation.id)
-                        }}
-                      >
-                        Delete
-                      </button>
+                      {['declined', 'cancelled'].includes(reservation.status) && (
+                        <button
+                          type="button"
+                          className="staff-button staff-button-danger"
+                          disabled={Boolean(working)}
+                          aria-label={`Delete reservation for ${reservation.userName}`}
+                          onClick={(event) => {
+                            deleteTriggerRef.current = event.currentTarget
+                            setConfirmDeleteId(reservation.id)
+                          }}
+                        >
+                          Delete
+                        </button>
+                      )}
                     </>
                   )}
                 </div>

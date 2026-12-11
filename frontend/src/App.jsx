@@ -13,13 +13,13 @@ import HomeFooter from './components/HomeFooter.jsx'
 import { api, getToken, clearToken } from './api.js'
 import './App.css'
 
-const MEMBER_TABS = [['home', 'Home'], ['find', 'Find a lab'], ['availability', 'Availability'], ['requests', 'My requests']]
-const STAFF_TABS = [['home', 'Home'], ['find', 'Find a lab'], ['availability', 'Availability'], ['requests', 'My requests'], ['schedules', 'Schedules'], ['staff', 'Staff']]
+const MEMBER_TABS = [['home', 'Home'], ['find', 'Find a room'], ['availability', 'Availability'], ['requests', 'My requests']]
+const STAFF_TABS = [['home', 'Home'], ['find', 'Find a room'], ['availability', 'Availability'], ['requests', 'My requests'], ['schedules', 'Schedules'], ['staff', 'Staff']]
 const STAFF_DASHBOARD_TABS = [
   ['staff', 'Dashboard'],
   ['reservations', 'Reservations'],
   ['schedules', 'Schedules'],
-  ['availability', 'Labs'],
+  ['availability', 'Availability'],
   ['accounts', 'Accounts'],
 ]
 const STAFF_CONSOLE_PAGES = ['staff', 'reservations', 'schedules', 'availability', 'accounts']

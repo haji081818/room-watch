@@ -3,7 +3,6 @@ import { api } from '../api.js'
 import StaffDeclineForm from '../components/StaffDeclineForm.jsx'
 import { fmtDate, timeRange } from '../utils.js'
 
-const EMPTY_SUMMARY = 'Summary unavailable. The numbers above are still correct.'
 const DASHBOARD_REFRESH_INTERVAL = 15000
 const CHART_HOURS = Array.from({ length: 13 }, (_, index) => index + 7)
 const HOUR_TICKS = CHART_HOURS.map((hour, index) => ({
@@ -27,6 +26,7 @@ function Staff() {
   const [data, setData] = useState(null)
   const [pending, setPending] = useState([])
   const [summary, setSummary] = useState('')
+  const [summaryError, setSummaryError] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [toast, setToast] = useState(null)
@@ -71,8 +71,9 @@ function Staff() {
     try {
       const result = await api('/ai/insights')
       setSummary(result.text)
-    } catch {
-      setSummary(EMPTY_SUMMARY)
+      setSummaryError('')
+    } catch (err) {
+      setSummaryError(err.message)
     }
   }, [])
 
@@ -395,7 +396,9 @@ function Staff() {
               <p>Operational snapshot</p>
             </div>
           </div>
-          <p className="staff-summary">{summary || 'Preparing a summary…'}</p>
+          <p className="staff-summary" role={summaryError ? 'alert' : undefined}>
+            {summaryError || summary || 'Preparing a summary…'}
+          </p>
         </section>
       </div>
 

@@ -109,8 +109,6 @@ RoomWatch/
 │   ├── manage.py
 │   └── requirements.txt
 │
-├── legacy-express/          # Archived Express server (reference only)
-│
 ├── .gitignore
 └── README.md
 ```
@@ -121,9 +119,9 @@ RoomWatch/
 
 **Current Phase:** Frontend and API development
 
-RoomWatch's backend is a Django REST API that serves the React frontend and talks to MySQL — Django is the middle man of the system. Students and faculty can sign in, check lab availability, and request and cancel reservations. Staff can approve requests and manage lab schedules, room maintenance status, and the dashboard.
+RoomWatch's backend is a Django REST API that serves the React frontend and talks to MySQL — Django is the middle man of the system. Students and faculty can sign in, check lab availability, and request and cancel reservations. Staff can approve requests, manage lab schedules and room maintenance status, oversee user accounts, and view the dashboard.
 
-The old Express server is archived in `legacy-express/` for reference only; it is not part of the running system.
+The Express backend has been fully removed; Django is the only backend.
 
 The recommendation endpoint ranks available labs using capacity and schedule fit. AI ranking is not connected yet.
 
@@ -158,23 +156,25 @@ Open the local URL displayed in your terminal.
 
 ### 3. Set Up the Backend (Django API)
 
-Create the `roomwatchdb` database in MySQL Workbench or with `CREATE DATABASE roomwatchdb;`. Select that database and run `backend/db/schema.sql`. Then copy `backend/.env.example` to `backend/.env` and enter your local MySQL password.
+Create the `roomwatchdb` database in MySQL Workbench or with `CREATE DATABASE roomwatchdb CHARACTER SET utf8mb4;` — do **not** run `backend/db/schema.sql`; Django builds the tables itself through migrations.
 
 ```powershell
 cd backend
-npm install
-npm run dev
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+copy .env.example .env
 ```
 
-The Express API runs on:
+Edit `backend/.env` with your MySQL credentials (`DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT`) and a `DJANGO_SECRET_KEY`, then:
 
-```text
-http://localhost:3001
+```powershell
+python manage.py migrate
+python manage.py seed_demo
+python manage.py runserver
 ```
 
-The first backend start adds sample accounts and four computer labs when the corresponding tables are empty. In a populated database, ask staff to provide your sign-in details.
-
-The existing SQL tables do not have fields for lab maintenance or reservation cancellation labels. Those labels and schedule instructor names are held in server memory and reset when the backend restarts.
+The API runs on `http://127.0.0.1:8000`. The frontend's Vite dev server proxies every `/api` call to it, so no extra frontend configuration is needed. `seed_demo` creates the demo accounts, sample labs and class schedules (local development only — never run it on a shared server); `python manage.py createsuperuser` creates a staff account instead.
 
 ---
 

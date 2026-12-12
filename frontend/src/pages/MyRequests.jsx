@@ -190,8 +190,8 @@ function MyRequests({ onNavigate }) {
       <div className="my-requests-content">
         <header className="page-head">
           <p className="eyebrow">RESERVATION TRACKING</p>
-          <h1 className="page-title">My Requests</h1>
-          <p className="page-sub">Track your laboratory reservation requests and check their approval status.</p>
+          <h1 className="page-title">My requests</h1>
+          <p className="page-sub">Track your room reservation requests and check their approval status.</p>
         </header>
 
         {error && (

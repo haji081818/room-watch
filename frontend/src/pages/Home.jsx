@@ -17,14 +17,14 @@ const DESTINATIONS = [
     number: "01",
     title: "Find a room",
     description:
-      "Enter your schedule and class size. Get the free labs ranked by best fit.",
+      "Enter your schedule and class size. Get the free rooms ranked by best fit.",
     badge: "Rule ranked",
   },
   {
     number: "02",
     title: "Availability",
     description:
-      "See which labs are free, in use, reserved, or pending approval.",
+      "See which rooms are free, in use, reserved, or pending approval.",
     badge: "Updates every 30 seconds",
   },
   {
@@ -42,12 +42,12 @@ const STEPS = [
     description: "Date, time and number of students.",
   },
   {
-    title: "The system checks the labs",
+    title: "The system checks the rooms",
     description:
       "Class schedules and approved reservations decide what is free.",
   },
   {
-    title: "Request the lab",
+    title: "Request the room",
     description: "Staff approve or decline your request.",
   },
 ];
@@ -121,7 +121,7 @@ function Home({ onNavigate }) {
             </span>
           </h1>
           <p className="home-description">
-            Check which labs are free, get the best fit for your class size and
+            Check which rooms are free, get the best fit for your class size and
             track your requests in one place.
           </p>
           <div className="home-hero-actions">
@@ -145,7 +145,7 @@ function Home({ onNavigate }) {
         <section className="home-live-card" aria-labelledby="home-live-title">
           <div className="home-live-heading">
             <div>
-              <h2 id="home-live-title">Labs right now</h2>
+              <h2 id="home-live-title">Rooms right now</h2>
               <p>Current availability</p>
             </div>
             <div className="home-clock-group">
@@ -177,11 +177,11 @@ function Home({ onNavigate }) {
 
           {rooms === null && !error && (
             <p className="home-live-state" role="status">
-              Loading lab availability...
+              Loading room availability...
             </p>
           )}
           {rooms?.length === 0 && !error && (
-            <p className="home-live-state">No laboratory data available.</p>
+            <p className="home-live-state">No room data available.</p>
           )}
           {rooms?.length > 0 && (
             <div className="home-lab-list">

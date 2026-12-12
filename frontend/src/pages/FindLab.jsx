@@ -242,11 +242,11 @@ function FindLab({ onNavigate }) {
       <header className="page-head">
         <p className="eyebrow">COT Comlab - Room Reservation System</p>
 
-        <h1 className="page-title">Find a room that fits.</h1>
+        <h1 className="page-title">Find a room that fits</h1>
 
         <p className="page-sub">
           Enter your preferred schedule and class size. RoomWatch checks room
-          schedules and reservations to find available labs for your class.
+          schedules and reservations to find available rooms for your class.
         </p>
       </header>
 
@@ -322,7 +322,7 @@ function FindLab({ onNavigate }) {
 
       {searchNeedsRefresh && (
         <p className="notice" role="status">
-          Search details changed. Search again to refresh matching labs.
+          Search details changed. Search again to refresh matching rooms.
         </p>
       )}
 
@@ -377,7 +377,7 @@ function FindLab({ onNavigate }) {
         <div ref={resultsRef} className="results" aria-live="polite">
           <div className="results-head">
             <div>
-              <p className="eyebrow">MATCHING COMPUTER LABS</p>
+              <p className="eyebrow">MATCHING COMPUTER ROOMS</p>
               <h2>
                 {rooms.length} {rooms.length === 1 ? "room fits" : "rooms fit"}{" "}
                 your search

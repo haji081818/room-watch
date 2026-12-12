@@ -1,8 +1,10 @@
 import { Fragment, useEffect, useState } from "react";
-import { api } from "../api.js";
+import { api, getToken } from "../api.js";
 import { fmtDate } from "../utils.js";
 import { TextLoader } from "generative-loaders";
 import "generative-loaders/styles.css";
+
+const roomsByToken = new Map();
 
 const STATUS = {
   free: { label: "Free", className: "free" },
@@ -64,7 +66,7 @@ const HOME_TITLE_WORDS = [
 ];
 
 function Home({ onNavigate }) {
-  const [rooms, setRooms] = useState(null);
+  const [rooms, setRooms] = useState(() => roomsByToken.get(getToken()) ?? null);
   const [error, setError] = useState("");
   const [now, setNow] = useState(() => new Date());
 
@@ -74,7 +76,9 @@ function Home({ onNavigate }) {
       api("/availability")
         .then((data) => {
           if (!active) return;
-          setRooms(data.rooms || []);
+          const nextRooms = data.rooms || [];
+          roomsByToken.set(getToken(), nextRooms);
+          setRooms(nextRooms);
           setError("");
         })
         .catch((err) => {
@@ -164,7 +168,9 @@ function Home({ onNavigate }) {
                 onClick={() => {
                   api("/availability")
                     .then((data) => {
-                      setRooms(data.rooms || []);
+                      const nextRooms = data.rooms || [];
+                      roomsByToken.set(getToken(), nextRooms);
+                      setRooms(nextRooms);
                       setError("");
                     })
                     .catch((err) => setError(err.message));

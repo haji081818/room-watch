@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import MyRequestCard from '../components/MyRequestCard.jsx'
-import { api } from '../api.js'
+import { api, getToken } from '../api.js'
 import { cap, fmtDate, scrollToElement, timeRange } from '../utils.js'
+
+const requestsByToken = new Map()
 
 const FILTERS = [
   { key: 'all', label: 'All' },
@@ -18,15 +21,17 @@ const SUMMARY = [
 ]
 
 function MyRequests({ onNavigate }) {
-  const [items, setItems] = useState(null)
+  const [items, setItems] = useState(() => requestsByToken.get(getToken()) ?? null)
   const [filter, setFilter] = useState('all')
   const [error, setError] = useState('')
-  const [success, setSuccess] = useState('')
+  const [cancelError, setCancelError] = useState('')
+  const [toast, setToast] = useState('')
+  const [toastClosing, setToastClosing] = useState(false)
   const [dialog, setDialog] = useState(null)
   const [canceling, setCanceling] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState('')
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(() => !requestsByToken.has(getToken()))
   const requestListRef = useRef(null)
   const dialogRef = useRef(null)
   const scrollCleanupRef = useRef(null)
@@ -37,6 +42,7 @@ function MyRequests({ onNavigate }) {
     try {
       const data = await api('/reservations/mine')
       const reservations = data.reservations || []
+      requestsByToken.set(getToken(), reservations)
       setItems(reservations)
       setDialog((current) => {
         if (!current) return current
@@ -72,6 +78,16 @@ function MyRequests({ onNavigate }) {
   }, [load])
 
   useEffect(() => () => scrollCleanupRef.current?.(), [])
+
+  useEffect(() => {
+    if (!toast) return undefined
+    const fadeTimer = setTimeout(() => setToastClosing(true), 3200)
+    const removeTimer = setTimeout(() => setToast(''), 3500)
+    return () => {
+      clearTimeout(fadeTimer)
+      clearTimeout(removeTimer)
+    }
+  }, [toast])
 
   useEffect(() => {
     if (!dialogType) return undefined
@@ -142,17 +158,20 @@ function MyRequests({ onNavigate }) {
   const cancelRequest = async (request) => {
     setCanceling(true)
     setError('')
-    setSuccess('')
+    setCancelError('')
+    setToast('')
+    setToastClosing(false)
     try {
       await api(`/reservations/${request.id}/cancel`, { method: 'PATCH' })
       setItems((current) => current.map((item) => item.id === request.id
         ? { ...item, status: 'cancelled' }
         : item))
       setDialog(null)
-      setSuccess('Your reservation request was cancelled.')
+      setToastClosing(false)
+      setToast('Your reservation request was cancelled.')
       await load()
     } catch (err) {
-      setError(err.message)
+      setCancelError(err.message)
     } finally {
       setCanceling(false)
     }
@@ -165,12 +184,14 @@ function MyRequests({ onNavigate }) {
     }
     setDeleting(true)
     setDeleteError('')
-    setSuccess('')
+    setToast('')
+    setToastClosing(false)
     try {
       await api(`/reservations/${request.id}`, { method: 'DELETE' })
       setItems((current) => current.filter((item) => item.id !== request.id))
       setDialog(null)
-      setSuccess('Your reservation request was deleted.')
+      setToastClosing(false)
+      setToast('Your reservation request was deleted.')
     } catch (err) {
       setDeleteError(err.message)
     } finally {
@@ -200,7 +221,12 @@ function MyRequests({ onNavigate }) {
             {items === null && <button className="link-btn" type="button" onClick={() => { setLoading(true); load() }}>Try again</button>}
           </div>
         )}
-        {success && <p className="notice requests-notice" role="status">{success}</p>}
+        {toast && createPortal(
+          <div className={`staff-toast staff-toast-success${toastClosing ? ' staff-toast-closing' : ''}`} role="status">
+            {toast}
+          </div>,
+          document.body,
+        )}
 
         {items === null && loading ? (
           <p className="requests-loading" role="status">Loading your requests...</p>
@@ -250,7 +276,10 @@ function MyRequests({ onNavigate }) {
                       request={request}
                       onViewDetails={() => setDialog({ type: 'details', request })}
                       onViewReason={() => setDialog({ type: 'reason', request })}
-                      onCancel={() => setDialog({ type: 'cancel', request })}
+                      onCancel={() => {
+                        setCancelError('')
+                        setDialog({ type: 'cancel', request })
+                      }}
                       onDelete={() => {
                         setDeleteError('')
                         setDialog({ type: 'delete', request })
@@ -281,10 +310,13 @@ function MyRequests({ onNavigate }) {
       </div>
 
       {dialog && activeRequest && (
-        <div className="request-dialog-backdrop" onClick={() => !canceling && !deleting && setDialog(null)}>
+        <div
+          className={`request-dialog-backdrop${['delete', 'cancel'].includes(dialog.type) ? ' request-confirm-backdrop' : ''}`}
+          onClick={() => !canceling && !deleting && setDialog(null)}
+        >
           <section
             ref={dialogRef}
-            className="request-dialog"
+            className={`request-dialog${['delete', 'cancel'].includes(dialog.type) ? ' request-confirm-dialog' : ''}`}
             role="dialog"
             aria-modal="true"
             aria-labelledby="request-dialog-title"
@@ -293,29 +325,56 @@ function MyRequests({ onNavigate }) {
           >
             {dialog.type === 'delete' ? (
               <>
-                <span className="request-dialog-icon request-dialog-icon-danger" aria-hidden="true">!</span>
-                <h2 id="request-dialog-title">Delete this request?</h2>
+                <span className="request-dialog-icon request-dialog-icon-danger" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m5 4v6m4-6v6" />
+                  </svg>
+                </span>
+                <h2 id="request-dialog-title">Delete reservation request?</h2>
                 <p>
-                  This permanently removes the {activeRequest.status === 'cancelled' ? 'cancelled' : 'declined'} request
-                  for <strong>{activeRequest.roomName}</strong> from your history.
+                  This permanently removes this request from your history. You can’t undo this action.
                 </p>
+                <dl className="request-dialog-details request-confirm-details">
+                  <div><dt>Room</dt><dd>{activeRequest.roomName}</dd></div>
+                  <div>
+                    <dt>Date and time</dt>
+                    <dd>{fmtDate(activeRequest.date)} · {timeRange(activeRequest.startTime, activeRequest.endTime)}</dd>
+                  </div>
+                  <div><dt>Status</dt><dd className="request-confirm-status">{cap(activeRequest.status)}</dd></div>
+                </dl>
                 {deleteError && <p className="alert" role="alert">{deleteError}</p>}
                 <div className="request-dialog-actions">
                   <button className="btn" type="button" disabled={deleting} onClick={() => setDialog(null)}>Keep request</button>
                   <button className="btn btn-danger" type="button" disabled={deleting} onClick={() => deleteRequest(activeRequest)}>
-                    {deleting ? 'Deleting...' : 'Delete request'}
+                    {deleting ? 'Deleting…' : 'Delete permanently'}
                   </button>
                 </div>
               </>
             ) : dialog.type === 'cancel' ? (
               <>
-                <span className="request-dialog-icon request-dialog-icon-danger" aria-hidden="true">!</span>
-                <h2 id="request-dialog-title">Cancel this request?</h2>
-                <p>Cancel the reservation for <strong>{activeRequest.roomName}</strong> on {fmtDate(activeRequest.date)}?</p>
+                <span className="request-dialog-icon request-dialog-icon-danger" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                    <circle cx="12" cy="12" r="9" />
+                    <path d="m9 9 6 6m0-6-6 6" />
+                  </svg>
+                </span>
+                <h2 id="request-dialog-title">Cancel reservation request?</h2>
+                <p>
+                  This will mark the request as cancelled. You can submit a new request later if the room is still available.
+                </p>
+                <dl className="request-dialog-details request-confirm-details">
+                  <div><dt>Room</dt><dd>{activeRequest.roomName}</dd></div>
+                  <div>
+                    <dt>Date and time</dt>
+                    <dd>{fmtDate(activeRequest.date)} · {timeRange(activeRequest.startTime, activeRequest.endTime)}</dd>
+                  </div>
+                  <div><dt>Status</dt><dd className="request-confirm-status">{cap(activeRequest.status)}</dd></div>
+                </dl>
+                {cancelError && <p className="alert" role="alert">{cancelError}</p>}
                 <div className="request-dialog-actions">
                   <button className="btn" type="button" disabled={canceling} onClick={() => setDialog(null)}>Keep request</button>
                   <button className="btn btn-danger" type="button" disabled={canceling} onClick={() => cancelRequest(activeRequest)}>
-                    {canceling ? 'Cancelling...' : 'Cancel request'}
+                    {canceling ? 'Cancelling…' : 'Cancel request'}
                   </button>
                 </div>
               </>

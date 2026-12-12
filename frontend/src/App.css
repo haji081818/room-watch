@@ -494,6 +494,7 @@
   border: 1px solid var(--teal-dim);
   border-radius: 1rem;
   background: var(--teal-bg);
+  animation: request-confirmation-in 460ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 .request-confirmation:focus-visible {
   outline: 2px solid var(--teal);
@@ -518,6 +519,7 @@
   background: var(--teal);
   color: #0a1f1c;
   font-weight: 800;
+  animation: confirmation-mark-in 520ms cubic-bezier(0.2, 0.8, 0.2, 1) 100ms both;
 }
 .confirmation-message h2 {
   font-size: 1.1rem;
@@ -548,6 +550,43 @@
   display: flex;
   align-items: center;
   gap: 1rem;
+}
+.confirmation-actions .btn {
+  animation: confirmation-action-in 360ms ease-out 160ms both;
+}
+@keyframes request-confirmation-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes confirmation-mark-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.65) rotate(-12deg);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.12) rotate(3deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0);
+  }
+}
+@keyframes confirmation-action-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 /* availability */
@@ -1055,6 +1094,9 @@
   }
   .request-dialog-actions {
     flex-direction: column-reverse;
+  }
+  .request-confirm-dialog .request-dialog-actions {
+    flex-direction: column;
   }
   .request-dialog-actions .btn {
     width: 100%;
@@ -1734,6 +1776,7 @@
   margin: 0;
   border-color: var(--border);
   transition: border-color 0.15s ease;
+  animation: request-card-in 0.6s ease both;
 }
 .request-card-top {
   display: flex;
@@ -1972,6 +2015,12 @@
   background: var(--card);
   box-shadow: 0 1.2rem 3.5rem rgb(0 0 0 / 35%);
 }
+.request-confirm-backdrop {
+  animation: request-confirm-backdrop-in 160ms ease-out both;
+}
+.request-confirm-dialog {
+  animation: request-confirm-dialog-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
 .request-dialog h2 {
   margin: 0;
   font-size: 1.3rem;
@@ -1991,6 +2040,10 @@
   background: #3a1f26;
   color: #fca5a5;
   font-weight: 700;
+}
+.request-dialog-icon svg {
+  width: 1.15rem;
+  height: 1.15rem;
 }
 .request-dialog-actions {
   display: flex;
@@ -2024,6 +2077,31 @@
   margin: 0.25rem 0 0;
   overflow-wrap: anywhere;
   font-size: 0.92rem;
+}
+.request-confirm-details {
+  gap: 0.8rem 1rem;
+  margin: 1rem 0;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: rgb(10 15 26 / 55%);
+}
+.request-confirm-status {
+  color: var(--muted);
+}
+@keyframes request-confirm-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes request-confirm-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 @keyframes request-card-in {
   from {
@@ -2079,6 +2157,11 @@
   .appear {
     animation: none;
   }
+  .request-confirmation,
+  .confirmation-mark,
+  .confirmation-actions .btn {
+    animation: none;
+  }
   .text-loader-word {
     opacity: 1;
     animation: none;
@@ -2089,10 +2172,11 @@
   .btn {
     transition: none;
   }
-  .page-content {
+  .requests-loading::before {
     animation: none;
   }
-  .requests-loading::before {
+  .request-confirm-backdrop,
+  .request-confirm-dialog {
     animation: none;
   }
 }
@@ -2259,7 +2343,7 @@
   border: 1px solid var(--border);
   border-radius: 16px;
   background: var(--card);
-  animation: request-card-in 0.6s ease both;
+  animation: none;
 }
 .home-live-heading {
   display: flex;

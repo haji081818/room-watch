@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import LabCard from "../components/LabCard.jsx";
-import { api } from "../api.js";
+import { api, getToken } from "../api.js";
+
+const snapshotsByToken = new Map();
 
 const STATUS_CARDS = [
   { key: "free", label: "Free", tone: "free" },
@@ -11,7 +13,7 @@ const STATUS_CARDS = [
 ];
 
 function Availability() {
-  const [snapshot, setSnapshot] = useState(null);
+  const [snapshot, setSnapshot] = useState(() => snapshotsByToken.get(getToken()) ?? null);
   const [error, setError] = useState("");
   const [lastUpdated, setLastUpdated] = useState(null);
   const [retrying, setRetrying] = useState(false);
@@ -23,6 +25,7 @@ function Availability() {
       api("/availability")
         .then((data) => {
           if (!alive) return;
+          snapshotsByToken.set(getToken(), data);
           setSnapshot(data);
           setLastUpdated(new Date());
           setError("");

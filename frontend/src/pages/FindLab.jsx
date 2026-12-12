@@ -35,7 +35,6 @@ function FindLab({ onNavigate }) {
   const requestTriggerRef = useRef(null);
   const returnToResultsRef = useRef(null);
   const confirmationRef = useRef(null);
-  const searchFormRef = useRef(null);
 
   useLayoutEffect(() => {
     if (requestLab || !returnToResultsRef.current) return;
@@ -213,21 +212,6 @@ function FindLab({ onNavigate }) {
     }
   };
 
-  const searchAgain = () => {
-    setConfirmation(false);
-    setPurpose("");
-    const form = searchFormRef.current;
-    if (!form) return;
-    const reducedMotion = window.matchMedia(
-      "(prefers-reduced-motion: reduce)",
-    ).matches;
-    form.scrollIntoView({
-      behavior: reducedMotion ? "auto" : "smooth",
-      block: "start",
-    });
-    form.querySelector("input")?.focus({ preventScroll: true });
-  };
-
   const rooms = result?.rooms ?? [];
   const selectedDate = searchedForm
     ? new Date(`${searchedForm.date}T12:00:00`).toLocaleDateString("en-US", {
@@ -251,7 +235,6 @@ function FindLab({ onNavigate }) {
       </header>
 
       <form
-        ref={searchFormRef}
         className="card search search-panel"
         onSubmit={search}
       >
@@ -416,9 +399,6 @@ function FindLab({ onNavigate }) {
               onClick={() => onNavigate?.("requests")}
             >
               Track request
-            </button>
-            <button className="link-btn" type="button" onClick={searchAgain}>
-              Find another room
             </button>
           </div>
         </section>

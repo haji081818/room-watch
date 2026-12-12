@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../api.js'
-import CampusIcon from '../components/CampusIcon.jsx'
 import { timeRange } from '../utils.js'
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
@@ -24,7 +23,6 @@ function Schedules() {
   const [saving, setSaving] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
-  const [updatingMaintenance, setUpdatingMaintenance] = useState(false)
   const [lastUpdated, setLastUpdated] = useState(null)
   const [error, setError] = useState('')
   const [editorError, setEditorError] = useState('')
@@ -32,7 +30,7 @@ function Schedules() {
   const editorRef = useRef(null)
   const subjectRef = useRef(null)
   const endTimeRef = useRef(null)
-  const restoreDeleteFocus = useRef(null)
+  const deleteTriggerRef = useRef(null)
   const deleteCancelRef = useRef(null)
 
   useEffect(() => {
@@ -149,7 +147,6 @@ function Schedules() {
     loadRequestRef.current += 1
     setRoomId(nextRoomId)
     setItems([])
-    setLastUpdated(null)
     setScheduleLoading(true)
     setConfirmDeleteId(null)
     setPendingRoomId(null)
@@ -242,11 +239,9 @@ function Schedules() {
   }, [confirmDeleteId])
 
   const toggleMaintenance = async () => {
-    if (updatingMaintenance) return
     const closed = room.status === 'active'
     const status = closed ? 'maintenance' : 'active'
     setError('')
-    setUpdatingMaintenance(true)
     try {
       await api(`/rooms/${room.id}/maintenance`, {
         method: 'PUT',
@@ -255,39 +250,40 @@ function Schedules() {
       setRooms((rs) => rs.map((r) => (r.id === room.id ? { ...r, status } : r)))
     } catch (err) {
       setError(err.message)
-    } finally {
-      setUpdatingMaintenance(false)
     }
   }
 
   return (
     <div className="schedule-page">
-      <header className="campus-page-banner">
+      <header className="page-head schedule-page-head">
         <div>
-          <h1>Class schedules</h1>
-          <p>Manage recurring classes and keep lab availability up to date.</p>
+          <h1 className="page-title">Class schedules</h1>
+          <p className="page-sub">
+            Manage weekly class times so students can find rooms that are truly
+            available.
+          </p>
         </div>
       </header>
 
       <section className="schedule-room-selector" aria-labelledby="schedule-room-title">
         <div className="schedule-room-heading">
-          <h2 id="schedule-room-title">Choose a lab</h2>
+          <h2 id="schedule-room-title">Choose a room</h2>
+          <p>Select a room to view or update its recurring classes.</p>
         </div>
         {roomsLoading ? (
-          <p className="schedule-loading" role="status">Loading labs…</p>
+          <p className="schedule-loading" role="status">Loading rooms…</p>
         ) : rooms.length ? (
-          <div className="room-tabs" role="group" aria-label="Labs">
+          <div className="room-tabs" role="group" aria-label="Rooms">
             {rooms.map((r) => (
               <button
                 key={r.id}
                 type="button"
-                className="btn schedule-room-tab"
-                disabled={saving || deleting || updatingMaintenance || pendingEditId !== null}
+                className={`btn schedule-room-tab ${r.id === roomId ? 'btn-primary' : ''}`}
+                disabled={saving || deleting || pendingEditId !== null}
                 aria-pressed={r.id === roomId}
                 onClick={() => requestRoomChange(r.id)}
               >
-                <CampusIcon name="monitor" />
-                <span>{r.name}</span>
+                {r.name}
                 {r.status === 'maintenance' && (
                   <span className="schedule-room-tab-status">Maintenance</span>
                 )}
@@ -296,13 +292,13 @@ function Schedules() {
           </div>
         ) : (
           <p className="schedule-empty-copy" role="status">
-            No labs are available to schedule.
+            No rooms are available to schedule.
           </p>
         )}
       </section>
 
       {pendingRoomId !== null && (
-        <div className="schedule-switch-confirm" role="group" aria-label="Confirm lab switch">
+        <div className="schedule-switch-confirm" role="group" aria-label="Confirm room switch">
           <p>
             Discard your unsaved schedule changes and switch to{' '}
             <strong>{rooms.find((r) => r.id === pendingRoomId)?.name}</strong>?
@@ -349,12 +345,7 @@ function Schedules() {
         <>
           <section className="schedule-overview" aria-labelledby="schedule-title">
             <div>
-              <div className="schedule-overview-title">
-                <h2 id="schedule-title">{room.name}</h2>
-                <span className={`schedule-room-status schedule-room-status-${room.status}`}>
-                  {room.status === 'maintenance' ? 'Under maintenance' : 'Active'}
-                </span>
-              </div>
+              <h2 id="schedule-title">{room.name} weekly schedule</h2>
               <p>
                 {scheduleLoading
                   ? 'Loading weekly schedule…'
@@ -362,11 +353,14 @@ function Schedules() {
               </p>
               {lastUpdated && !scheduleLoading && (
                 <p className="schedule-overview-updated">
-                  Updated {lastUpdated.toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Manila' })} PHT
+                  Updated {lastUpdated.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} · Auto-refreshes every 30 seconds
                 </p>
               )}
             </div>
             <div className="schedule-overview-actions">
+              <span className={`schedule-room-status schedule-room-status-${room.status}`}>
+                {room.status === 'maintenance' ? 'Under maintenance' : 'Open'}
+              </span>
               <button
                 className="btn"
                 type="button"
@@ -378,10 +372,10 @@ function Schedules() {
               <button
                 className="btn"
                 type="button"
-                disabled={updatingMaintenance || saving || deleting || confirmDeleteId !== null || pendingRoomId !== null || pendingEditId !== null}
+                disabled={saving || deleting || confirmDeleteId !== null || pendingRoomId !== null || pendingEditId !== null}
                 onClick={toggleMaintenance}
               >
-                {updatingMaintenance ? 'Updating…' : room.status === 'active' ? 'Mark under maintenance' : 'Reopen lab'}
+                {room.status === 'active' ? 'Mark under maintenance' : 'Reopen room'}
               </button>
               {!formOpen && (
                 <button
@@ -398,7 +392,8 @@ function Schedules() {
 
           <section className="schedule-day-navigation" aria-labelledby="schedule-day-navigation-title">
             <div className="schedule-navigation-heading">
-              <h3 id="schedule-day-navigation-title">Weekly schedule</h3>
+              <h3 id="schedule-day-navigation-title">Browse by day</h3>
+              <span>{selectedDay === null ? 'Full week' : DAYS[selectedDay - 1]}</span>
             </div>
             <div className="schedule-day-filters" role="group" aria-label="Filter classes by day">
               {dayFilters.map(({ day, name, count }) => (
@@ -407,11 +402,10 @@ function Schedules() {
                   type="button"
                   className={`schedule-day-filter${selectedDay === day ? ' active' : ''}`}
                   aria-pressed={selectedDay === day}
-                  aria-label={`${name}, ${count} ${count === 1 ? 'class' : 'classes'}`}
                   disabled={scheduleLoading || confirmDeleteId !== null}
                   onClick={() => setSelectedDay(day)}
                 >
-                  <span>{day === null ? name : name.slice(0, 3)}</span>
+                  <span>{name}</span>
                   <span className="schedule-day-count">{count}</span>
                 </button>
               ))}
@@ -428,7 +422,7 @@ function Schedules() {
               <div className="schedule-editor-heading">
                 <div>
                   <h3 id="schedule-editor-title">{editing ? 'Edit class' : 'Add a class'}</h3>
-                  <p>Class times repeat every week for this lab.</p>
+                  <p>Class times repeat every week for this room.</p>
                 </div>
               </div>
               {editorError && <p className="alert" role="alert">{editorError}</p>}
@@ -520,19 +514,21 @@ function Schedules() {
                   aria-labelledby={`schedule-day-${day}`}
                 >
                   <div className="schedule-day-heading">
-                    <h3 id={`schedule-day-${day}`}><CampusIcon name="calendar" />{name}</h3>
+                    <h3 id={`schedule-day-${day}`}>{name}</h3>
                     <span>{classes.length} {classes.length === 1 ? 'class' : 'classes'}</span>
                   </div>
                   <ul className="schedule-class-list">
                     {classes.map((item) => (
-                      <li key={item.id} className={`schedule-class-row${confirmDeleteId === item.id ? ' schedule-class-row-confirming' : ''}`}>
-                        <div className="schedule-class-time">
-                          <CampusIcon name="clock" />
+                      <li
+                        key={item.id}
+                        className={`schedule-class-row${confirmDeleteId === item.id ? ' schedule-class-row-confirming' : ''}`}
+                      >
+                        <span className="schedule-class-time">
                           {timeRange(item.startTime, item.endTime)}
-                        </div>
+                        </span>
                         <div className="schedule-class-copy">
                           <h4>{item.subject}</h4>
-                          {item.instructor && <p>{item.instructor}</p>}
+                          {item.instructor && <p>Instructor: {item.instructor}</p>}
                         </div>
                         <div className="schedule-class-actions">
                           {confirmDeleteId === item.id ? (
@@ -552,8 +548,8 @@ function Schedules() {
                                   type="button"
                                   disabled={deleting}
                                   onClick={() => {
-                                    restoreDeleteFocus.current = item.id
                                     setConfirmDeleteId(null)
+                                    deleteTriggerRef.current?.focus()
                                   }}
                                 >
                                   Keep class
@@ -580,17 +576,14 @@ function Schedules() {
                                 Edit
                               </button>
                               <button
-                                ref={(element) => {
-                                  if (element && restoreDeleteFocus.current === item.id) {
-                                    element.focus()
-                                    restoreDeleteFocus.current = null
-                                  }
-                                }}
-                                className="btn btn-danger"
+                                className="btn"
                                 type="button"
                                 disabled={saving || deleting || confirmDeleteId !== null || pendingRoomId !== null || pendingEditId !== null}
                                 aria-label={`Delete ${item.subject} on ${name}`}
-                                onClick={() => setConfirmDeleteId(item.id)}
+                                onClick={(event) => {
+                                  deleteTriggerRef.current = event.currentTarget
+                                  setConfirmDeleteId(item.id)
+                                }}
                               >
                                 Delete
                               </button>
@@ -603,7 +596,7 @@ function Schedules() {
                 </section>
               ))}
             </div>
-          ) : !formOpen && (
+          ) : (
             <div className="card schedule-empty-state">
               <h3>
                 {selectedDay === null
@@ -612,10 +605,10 @@ function Schedules() {
               </h3>
               <p>
                 {selectedDay === null
-                  ? 'Add recurring class times to keep this lab’s availability accurate.'
+                  ? 'Add recurring class times to keep this room’s availability accurate.'
                   : items.length
-                    ? 'This lab has classes on other days. You can view the full week or add a class for this day.'
-                    : 'Add the weekly classes for this lab so students know when it is in use.'}
+                    ? 'This room has classes on other days. You can view the full week or add a class for this day.'
+                    : 'Add the weekly classes for this room so students know when it is in use.'}
               </p>
               <div className="schedule-empty-actions">
                 {selectedDay !== null && items.length > 0 && (

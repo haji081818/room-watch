@@ -1,19 +1,4 @@
-"""RoomWatch business logic: availability, overlap checks, reservation rules, dashboard numbers.
 
-Plain functions. Views call these, and they know nothing about requests or responses,
-so they work the same from a DRF view, the admin, or a test.
-
-Return shapes use the same key names the React frontend reads (freeFrom, approvedThisWeek...),
-so a view can usually pass the result straight to JsonResponse / Response.
-
-Rules a view should translate: a RuleError carries a message that is safe to show the user
-and a suggested HTTP status in `.status`.
-
-Optional settings (config/settings.py):
-    TIME_ZONE = "Asia/Manila"        # so "today" and "now" are Philippine time
-    CURRENT_SCHOOL_YEAR = "2026-2027"  # only schedules of this school year / semester count
-    CURRENT_SEMESTER = "1st"
-"""
 from collections import defaultdict
 from datetime import date, datetime, time, timedelta
 

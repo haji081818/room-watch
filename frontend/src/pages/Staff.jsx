@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../api.js'
 import StaffDeclineForm from '../components/StaffDeclineForm.jsx'
+import CampusIcon from '../components/CampusIcon.jsx'
 import { fmtDate, timeRange } from '../utils.js'
 
 const DASHBOARD_REFRESH_INTERVAL = 15000
@@ -179,9 +180,8 @@ function Staff() {
 
   return (
     <section className="staff-dashboard">
-      <header className="staff-hero">
-        <p className="staff-eyebrow">COT Comlab · Staff</p>
-        <h1>Staff dashboard</h1>
+      <header className="campus-page-banner">
+        <h1>Lab utilization</h1>
         <p>{currentDate} <span aria-hidden="true">·</span> Review requests and keep the labs up to date.</p>
         <p className="staff-auto-refresh">
           Checks for updates every 15 seconds
@@ -217,12 +217,13 @@ function Staff() {
 
       <div className="staff-stat-grid" aria-label="Today at a glance">
         {[
-          ['Pending requests', stats?.pending],
-          ['Approved today', stats?.approvedToday],
-          ['Labs busy now', stats ? `${stats.busyNow} of ${stats.openLabs}` : null],
-          ['Lab utilization today', stats ? `${stats.utilizationToday}%` : null],
-        ].map(([label, value]) => (
+          ['Pending requests', stats?.pending, 'clock'],
+          ['Approved today', stats?.approvedToday, 'check'],
+          ['Labs busy now', stats ? `${stats.busyNow} of ${stats.openLabs}` : null, 'monitor'],
+          ['Lab utilization today', stats ? `${stats.utilizationToday}%` : null, 'chart'],
+        ].map(([label, value, icon]) => (
           <article className="staff-card staff-stat-card" key={label}>
+            <span className="campus-tile-icon"><CampusIcon name={icon} /></span>
             <span className="staff-muted">{label}</span>
             {value === undefined || value === null
               ? <Skeleton className="staff-stat-skeleton" />

@@ -126,8 +126,7 @@ function StaffAccounts({ user }) {
 
   return (
     <section className="staff-dashboard staff-list-page">
-      <header className="staff-hero">
-        <p className="staff-eyebrow">COT Comlab · Staff</p>
+      <header className="campus-page-banner">
         <h1>Accounts</h1>
         <p>Create accounts and deactivate access when needed.</p>
       </header>

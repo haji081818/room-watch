@@ -59,11 +59,11 @@ function App() {
   const logout = () => { clearToken(); setUser(null) }
   const isStaff = user.role === 'staff'
   const staffConsole = isStaff && STAFF_CONSOLE_PAGES.includes(page)
-  const showFooter = page === 'home' || (!staffConsole && MEMBER_FOOTER_PAGES.includes(page))
+  const showFooter = staffConsole || page === 'home' || MEMBER_FOOTER_PAGES.includes(page)
 
   return (
     <div className={staffConsole ? 'app-staff' : page === 'home' ? 'app-home' : ''}>
-      <div className={`shell${page === 'home' ? ' shell-home' : ''}${showFooter && page !== 'home' ? ' shell-footer-page' : ''}`}>
+      <div className={`shell${page === 'home' ? ' shell-home' : ''}${showFooter && !staffConsole && page !== 'home' ? ' shell-footer-page' : ''}`}>
         <NavBar tabs={staffConsole ? STAFF_DASHBOARD_TABS : isStaff ? STAFF_TABS : MEMBER_TABS} page={page} onNavigate={setPage} user={user} onLogout={logout} />
         <main className="page-content" key={page}>
           {page === 'home' && <Home onNavigate={setPage} />}
@@ -79,7 +79,7 @@ function App() {
       {showFooter && (
         <HomeFooter
           onNavigate={setPage}
-          variant={page === 'home' ? 'home' : 'page'}
+          variant={staffConsole ? 'staff' : page === 'home' ? 'home' : 'page'}
         />
       )}
     </div>

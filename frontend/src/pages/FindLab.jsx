@@ -332,6 +332,57 @@ function FindLab({ onNavigate }) {
         </p>
       )}
 
+      {!result && !confirmation && (
+        <section className="card find-help" aria-labelledby="find-help-title">
+          <div className="find-help-intro">
+            <h2 id="find-help-title">Need some help choosing?</h2>
+            <p>
+              Here is how RoomWatch picks a room, so you know what to expect
+              before you search.
+            </p>
+          </div>
+          <ul className="find-help-list">
+            <li>
+              <h3>Closest fit first</h3>
+              <p>
+                Rooms are ranked by how little space is left over, so a small
+                group is not placed in the biggest room.
+              </p>
+            </li>
+            <li>
+              <h3>Requests hold the slot</h3>
+              <p>
+                A pending request already blocks that time for other students,
+                so request only the time you need.
+              </p>
+            </li>
+            <li>
+              <h3>Staff make the final call</h3>
+              <p>
+                Staff approve or decline each request. You can follow the
+                result in My requests.
+              </p>
+            </li>
+          </ul>
+          <div className="find-help-actions">
+            <button
+              className="btn"
+              type="button"
+              onClick={() => onNavigate?.("availability")}
+            >
+              Check room availability
+            </button>
+            <button
+              className="link-btn"
+              type="button"
+              onClick={() => onNavigate?.("requests")}
+            >
+              Go to My requests
+            </button>
+          </div>
+        </section>
+      )}
+
       {confirmation && (
         <section
           ref={confirmationRef}

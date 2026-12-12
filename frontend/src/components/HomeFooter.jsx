@@ -5,6 +5,21 @@ const PAGE_LINKS = [
 ]
 
 function HomeFooter({ onNavigate, variant = 'home' }) {
+  if (variant === 'staff') {
+    return (
+      <footer className="home-footer home-footer-staff">
+        <div className="home-footer-inner">
+          <div className="home-footer-bottom">
+            <span>
+              <strong>RoomWatch</strong> · COT staff console
+            </span>
+            <span>© {new Date().getFullYear()} RoomWatch · CTU Danao Campus</span>
+          </div>
+        </div>
+      </footer>
+    )
+  }
+
   return (
     <footer className={`home-footer${variant === 'page' ? ' home-footer-page' : ''}`}>
       <div className="home-footer-inner">

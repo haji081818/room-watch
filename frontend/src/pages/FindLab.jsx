@@ -242,11 +242,11 @@ function FindLab({ onNavigate }) {
       <header className="page-head">
         <p className="eyebrow">COT Comlab - Room Reservation System</p>
 
-        <h1 className="page-title">Find a room that fits.</h1>
+        <h1 className="page-title">Find a room that fits</h1>
 
         <p className="page-sub">
           Enter your preferred schedule and class size. RoomWatch checks room
-          schedules and reservations to find available labs for your class.
+          schedules and reservations to find available rooms for your class.
         </p>
       </header>
 
@@ -322,7 +322,7 @@ function FindLab({ onNavigate }) {
 
       {searchNeedsRefresh && (
         <p className="notice" role="status">
-          Search details changed. Search again to refresh matching labs.
+          Search details changed. Search again to refresh matching rooms.
         </p>
       )}
 
@@ -330,6 +330,57 @@ function FindLab({ onNavigate }) {
         <p className="alert" role="alert">
           {error}
         </p>
+      )}
+
+      {!result && !confirmation && (
+        <section className="card find-help" aria-labelledby="find-help-title">
+          <div className="find-help-intro">
+            <h2 id="find-help-title">Need some help choosing?</h2>
+            <p>
+              Here is how RoomWatch picks a room, so you know what to expect
+              before you search.
+            </p>
+          </div>
+          <ul className="find-help-list">
+            <li>
+              <h3>Closest fit first</h3>
+              <p>
+                Rooms are ranked by how little space is left over, so a small
+                group is not placed in the biggest room.
+              </p>
+            </li>
+            <li>
+              <h3>Requests hold the slot</h3>
+              <p>
+                A pending request already blocks that time for other students,
+                so request only the time you need.
+              </p>
+            </li>
+            <li>
+              <h3>Staff make the final call</h3>
+              <p>
+                Staff approve or decline each request. You can follow the
+                result in My requests.
+              </p>
+            </li>
+          </ul>
+          <div className="find-help-actions">
+            <button
+              className="btn"
+              type="button"
+              onClick={() => onNavigate?.("availability")}
+            >
+              Check room availability
+            </button>
+            <button
+              className="link-btn"
+              type="button"
+              onClick={() => onNavigate?.("requests")}
+            >
+              Go to My requests
+            </button>
+          </div>
+        </section>
       )}
 
       {confirmation && (
@@ -377,7 +428,7 @@ function FindLab({ onNavigate }) {
         <div ref={resultsRef} className="results" aria-live="polite">
           <div className="results-head">
             <div>
-              <p className="eyebrow">MATCHING COMPUTER LABS</p>
+              <p className="eyebrow">MATCHING COMPUTER ROOMS</p>
               <h2>
                 {rooms.length} {rooms.length === 1 ? "room fits" : "rooms fit"}{" "}
                 your search

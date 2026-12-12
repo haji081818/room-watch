@@ -60,10 +60,10 @@ function Availability() {
     <section className="availability-page">
       <header className="page-head">
         <p className="eyebrow">LIVE ROOM STATUS</p>
-        <h1 className="page-title">Computer Lab Availability</h1>
+        <h1 className="page-title">Computer room availability</h1>
         <p className="page-sub">
           View today’s room schedules and current availability across all
-          computer laboratories.
+          computer rooms.
         </p>
       </header>
 
@@ -108,7 +108,7 @@ function Availability() {
               <strong>{dateLabel}</strong>
             </div>
             <div className="availability-context-item availability-total">
-              <span>Total laboratories</span>
+              <span>Total rooms</span>
               <strong>{rooms.length}</strong>
             </div>
             <p className="availability-refresh">Updates every 30 seconds</p>
@@ -116,7 +116,7 @@ function Availability() {
 
           <div
             className="availability-stat-grid"
-            aria-label="Laboratory status summary"
+            aria-label="Room status summary"
             aria-live="polite"
           >
             {STATUS_CARDS.map(({ key, label, tone }) => (
@@ -141,18 +141,18 @@ function Availability() {
           >
             <div className="availability-section-heading">
               <div>
-                <h2 id="laboratories-heading">Laboratories</h2>
+                <h2 id="laboratories-heading">Rooms</h2>
                 <p>Daily schedules from 7:00 AM to 7:00 PM</p>
               </div>
               <span>
                 {rooms.length}{" "}
-                {rooms.length === 1 ? "laboratory" : "laboratories"}
+                {rooms.length === 1 ? "room" : "rooms"}
               </span>
             </div>
 
             {rooms.length === 0 ? (
               <div className="card empty-state">
-                <h3>No laboratory data available</h3>
+                <h3>No room data available</h3>
                 <p>Room schedules will appear here when they are available.</p>
               </div>
             ) : (

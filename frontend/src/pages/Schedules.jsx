@@ -259,7 +259,7 @@ function Schedules() {
         <div>
           <h1 className="page-title">Class schedules</h1>
           <p className="page-sub">
-            Manage weekly class times so students can find labs that are truly
+            Manage weekly class times so students can find rooms that are truly
             available.
           </p>
         </div>
@@ -267,13 +267,13 @@ function Schedules() {
 
       <section className="schedule-room-selector" aria-labelledby="schedule-room-title">
         <div className="schedule-room-heading">
-          <h2 id="schedule-room-title">Choose a lab</h2>
-          <p>Select a lab to view or update its recurring classes.</p>
+          <h2 id="schedule-room-title">Choose a room</h2>
+          <p>Select a room to view or update its recurring classes.</p>
         </div>
         {roomsLoading ? (
-          <p className="schedule-loading" role="status">Loading labs…</p>
+          <p className="schedule-loading" role="status">Loading rooms…</p>
         ) : rooms.length ? (
-          <div className="room-tabs" role="group" aria-label="Labs">
+          <div className="room-tabs" role="group" aria-label="Rooms">
             {rooms.map((r) => (
               <button
                 key={r.id}
@@ -292,13 +292,13 @@ function Schedules() {
           </div>
         ) : (
           <p className="schedule-empty-copy" role="status">
-            No labs are available to schedule.
+            No rooms are available to schedule.
           </p>
         )}
       </section>
 
       {pendingRoomId !== null && (
-        <div className="schedule-switch-confirm" role="group" aria-label="Confirm lab switch">
+        <div className="schedule-switch-confirm" role="group" aria-label="Confirm room switch">
           <p>
             Discard your unsaved schedule changes and switch to{' '}
             <strong>{rooms.find((r) => r.id === pendingRoomId)?.name}</strong>?
@@ -375,7 +375,7 @@ function Schedules() {
                 disabled={saving || deleting || confirmDeleteId !== null || pendingRoomId !== null || pendingEditId !== null}
                 onClick={toggleMaintenance}
               >
-                {room.status === 'active' ? 'Mark under maintenance' : 'Reopen lab'}
+                {room.status === 'active' ? 'Mark under maintenance' : 'Reopen room'}
               </button>
               {!formOpen && (
                 <button
@@ -422,7 +422,7 @@ function Schedules() {
               <div className="schedule-editor-heading">
                 <div>
                   <h3 id="schedule-editor-title">{editing ? 'Edit class' : 'Add a class'}</h3>
-                  <p>Class times repeat every week for this lab.</p>
+                  <p>Class times repeat every week for this room.</p>
                 </div>
               </div>
               {editorError && <p className="alert" role="alert">{editorError}</p>}
@@ -605,10 +605,10 @@ function Schedules() {
               </h3>
               <p>
                 {selectedDay === null
-                  ? 'Add recurring class times to keep this lab’s availability accurate.'
+                  ? 'Add recurring class times to keep this room’s availability accurate.'
                   : items.length
-                    ? 'This lab has classes on other days. You can view the full week or add a class for this day.'
-                    : 'Add the weekly classes for this lab so students know when it is in use.'}
+                    ? 'This room has classes on other days. You can view the full week or add a class for this day.'
+                    : 'Add the weekly classes for this room so students know when it is in use.'}
               </p>
               <div className="schedule-empty-actions">
                 {selectedDay !== null && items.length > 0 && (

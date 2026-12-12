@@ -30,7 +30,7 @@ function Login({ onLogin }) {
       <span className="nav-brand">RoomWatch</span>
       <h1 className="page-title">Sign in</h1>
       <p className="page-sub">
-        COT computer lab availability and reservations for CTU Danao.
+        COT computer room availability and reservations for CTU Danao.
       </p>
       <form className="card login-form" onSubmit={submit}>
         <label className="field">

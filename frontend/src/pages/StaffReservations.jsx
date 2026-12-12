@@ -163,7 +163,7 @@ function StaffReservations() {
       <header className="staff-hero">
         <p className="staff-eyebrow">COT Comlab · Staff</p>
         <h1>Reservations</h1>
-        <p>Review and track reservation requests across all laboratories.</p>
+        <p>Review and track reservation requests across all rooms.</p>
       </header>
 
       {toast && <div className={`staff-toast staff-toast-${toast.kind}${toastClosing ? ' staff-toast-closing' : ''}`} role="status">{toast.message}</div>}

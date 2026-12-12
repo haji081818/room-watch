@@ -180,8 +180,10 @@ The API runs on `http://127.0.0.1:8000`. The frontend's Vite dev server proxies 
 
 ## Academic Information
 
-**CC316** – System Integration and Architecture  
-**PC3180** – Database Management
+- **CC316** – Applications Development and Emerging Technologies
+- **PC316** – Systems Integration and Architecture
+- **PC317** – Introduction to Human Computing
+- **PC3180** – Database Management
 
 **Academic Year:** 2026–2027  
 **Semester:** First Semester
@@ -199,7 +201,7 @@ Each group member contributes to the RoomWatch project through development, data
 | Member                | Contribution                           | Commit Status |
 | --------------------- | -------------------------------------- | ------------- |
 | Jahred Inguito        | Project setup and README documentation | Completed     |
-| Xyril Xian Ogario     | To be updated                          | Pending       |
+| Xyril Xian Ogario     | UI/UX and Frontend Setup               | Completed     |
 | Lester Batucan        | To be updated                          | Pending       |
 | Edgil Manjac          | To be updated                          | Pending       |
 | Kent Ivan Lubas       | Database Tables Setup                  | Completed     |

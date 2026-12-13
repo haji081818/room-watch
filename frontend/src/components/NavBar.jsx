@@ -1,4 +1,5 @@
 import { cap } from '../utils.js'
+import NotificationBell from './NotificationBell.jsx'
 
 function NavBar({ tabs, page, onNavigate, user, onLogout }) {
   return (
@@ -11,9 +12,12 @@ function NavBar({ tabs, page, onNavigate, user, onLogout }) {
           </button>
         ))}
       </div>
-      <span className="nav-user">
-        Signed in as {cap(user.role)} · <button className="link-btn" onClick={onLogout}>Sign out</button>
-      </span>
+      <div className="nav-user">
+        <NotificationBell user={user} onNavigate={onNavigate} />
+        <span>
+          <span className="nav-user-prefix">Signed in as </span>{cap(user.role)} · <button className="link-btn" onClick={onLogout}>Sign out</button>
+        </span>
+      </div>
     </nav>
   )
 }

@@ -1,28 +1,88 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import MyRequestCard from '../components/MyRequestCard.jsx'
+import MyRequestRow from '../components/MyRequestRow.jsx'
 import { api, getToken } from '../api.js'
-import { cap, fmtDate, scrollToElement, timeRange } from '../utils.js'
+import { cap, fmtDate, timeRange } from '../utils.js'
 
 const requestsByToken = new Map()
 
-const FILTERS = [
-  { key: 'all', label: 'All' },
+const STATUS_OPTIONS = [
   { key: 'pending', label: 'Pending' },
   { key: 'approved', label: 'Approved' },
   { key: 'declined', label: 'Declined' },
   { key: 'cancelled', label: 'Cancelled' },
 ]
-
-const SUMMARY = [
-  { key: 'pending', label: 'Pending' },
-  { key: 'approved', label: 'Approved' },
-  { key: 'declined', label: 'Declined' },
+const LIVE_STATUSES = ['pending', 'approved']
+const newestFirst = (a, b) => b.id - a.id
+const oldestFirst = (a, b) => a.id - b.id
+// Sorts by the reserved date and start time, not by when the request was made
+const bySchedule = (a, b) => (
+  `${a.date} ${String(a.startTime).padStart(5, '0')}`.localeCompare(`${b.date} ${String(b.startTime).padStart(5, '0')}`)
+)
+const SORT_OPTIONS = [
+  { key: 'newest', label: 'Newest request', compare: newestFirst },
+  { key: 'oldest', label: 'Oldest request', compare: oldestFirst },
+  { key: 'soonest', label: 'Soonest date', compare: (a, b) => bySchedule(a, b) || newestFirst(a, b) },
+  { key: 'latest', label: 'Latest date', compare: (a, b) => bySchedule(b, a) || newestFirst(a, b) },
 ]
+
+const PAGE_SIZE = 8
+const TABS = [
+  { key: 'active', label: 'Active requests' },
+  { key: 'history', label: 'History' },
+  { key: 'all', label: 'All requests' },
+]
+
+function pageNumbers(current, total) {
+  if (total <= 7) return Array.from({ length: total }, (_, index) => index + 1)
+  const wanted = new Set([1, total, current - 1, current, current + 1])
+  if (current <= 3) [2, 3, 4, 5].forEach((number) => wanted.add(number))
+  if (current >= total - 2) [total - 4, total - 3, total - 2, total - 1].forEach((number) => wanted.add(number))
+  const sorted = [...wanted].filter((number) => number >= 1 && number <= total).sort((a, b) => a - b)
+  return sorted.flatMap((number, index) => (
+    index > 0 && number - sorted[index - 1] > 1 ? [`gap-${number}`, number] : [number]
+  ))
+}
+
+function RequestPagination({ page, totalPages, onChange }) {
+  if (totalPages <= 1) return null
+  return (
+    <nav className="request-pagination" aria-label="Request pages">
+      <button className="request-page request-page-arrow" type="button" disabled={page === 1} onClick={() => onChange(page - 1)} aria-label="Previous page">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6" /></svg>
+      </button>
+      {pageNumbers(page, totalPages).map((entry) => (
+        typeof entry === 'string' ? (
+          <span className="request-page-gap" key={entry} aria-hidden="true">…</span>
+        ) : (
+          <button
+            className={`request-page request-page-number${entry === page ? ' active' : ''}`}
+            type="button"
+            key={entry}
+            aria-current={entry === page ? 'page' : undefined}
+            aria-label={`Page ${entry}`}
+            onClick={() => onChange(entry)}
+          >
+            {entry}
+          </button>
+        )
+      ))}
+      <span className="request-page-status">Page {page} of {totalPages}</span>
+      <button className="request-page request-page-arrow" type="button" disabled={page === totalPages} onClick={() => onChange(page + 1)} aria-label="Next page">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+      </button>
+    </nav>
+  )
+}
 
 function MyRequests({ onNavigate }) {
   const [items, setItems] = useState(() => requestsByToken.get(getToken()) ?? null)
-  const [filter, setFilter] = useState('all')
+  const [tab, setTab] = useState('active')
+  const [sort, setSort] = useState('newest')
+  const [status, setStatus] = useState('all')
+  const [page, setPage] = useState(1)
+  const [searchText, setSearchText] = useState('')
+  const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState('')
   const [cancelError, setCancelError] = useState('')
   const [toast, setToast] = useState('')
@@ -32,9 +92,7 @@ function MyRequests({ onNavigate }) {
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState('')
   const [loading, setLoading] = useState(() => !requestsByToken.has(getToken()))
-  const requestListRef = useRef(null)
   const dialogRef = useRef(null)
-  const scrollCleanupRef = useRef(null)
   const dialogType = dialog?.type ?? null
   const dialogRequestId = dialog?.request.id ?? null
 
@@ -76,8 +134,6 @@ function MyRequests({ onNavigate }) {
       clearInterval(timer)
     }
   }, [load])
-
-  useEffect(() => () => scrollCleanupRef.current?.(), [])
 
   useEffect(() => {
     if (!toast) return undefined
@@ -133,27 +189,91 @@ function MyRequests({ onNavigate }) {
     }
   }, [dialogType, dialogRequestId, canceling, deleting])
 
-  const counts = useMemo(() => (items || []).reduce((totals, request) => {
+  const tabItems = useMemo(() => {
+    if (!items) return []
+    if (tab === 'active') return items.filter((request) => LIVE_STATUSES.includes(request.status))
+    if (tab === 'history') return items.filter((request) => !LIVE_STATUSES.includes(request.status))
+    return items
+  }, [items, tab])
+
+  const tabCounts = useMemo(() => {
+    const list = items || []
+    const active = list.filter((request) => LIVE_STATUSES.includes(request.status)).length
+    return { active, history: list.length - active, all: list.length }
+  }, [items])
+
+  const counts = useMemo(() => tabItems.reduce((totals, request) => {
     totals[request.status] = (totals[request.status] || 0) + 1
     return totals
-  }, {}), [items])
+  }, {}), [tabItems])
 
   const filteredItems = useMemo(() => {
-    if (!items) return []
-    return filter === 'all' ? items : items.filter((request) => request.status === filter)
-  }, [filter, items])
+    const term = searchText.trim().toLowerCase()
+    const matches = term
+      ? tabItems.filter((request) => [
+        request.roomName,
+        request.purpose,
+        request.status,
+        fmtDate(request.date),
+        timeRange(request.startTime, request.endTime),
+      ].some((value) => String(value || '').toLowerCase().includes(term)))
+      : tabItems
 
-  const selectFilter = (key) => {
-    const count = key === 'all' ? items.length : counts[key] || 0
-    const hasMatches = count > 0
-    const target = hasMatches ? requestListRef.current : document.documentElement
-    scrollCleanupRef.current?.()
-    scrollCleanupRef.current = scrollToElement(
-      target,
-      hasMatches ? 24 : 0,
-      () => setFilter(key),
-    )
+    const { compare } = SORT_OPTIONS.find((option) => option.key === sort)
+    return matches
+      .filter((request) => status === 'all' || request.status === status)
+      .sort(compare)
+  }, [tabItems, searchText, sort, status])
+
+  const totalPages = Math.max(1, Math.ceil(filteredItems.length / PAGE_SIZE))
+  const currentPage = Math.min(page, totalPages)
+  const pageStart = (currentPage - 1) * PAGE_SIZE
+  const pageItems = filteredItems.slice(pageStart, pageStart + PAGE_SIZE)
+
+  const selectTab = (key) => {
+    const live = key === 'active'
+    const history = key === 'history'
+    const stillValid = status === 'all'
+      || key === 'all'
+      || (live && LIVE_STATUSES.includes(status))
+      || (history && !LIVE_STATUSES.includes(status))
+    setTab(key)
+    if (!stillValid) setStatus('all')
+    setPage(1)
   }
+
+  const changeSort = (event) => {
+    setSort(event.target.value)
+    setPage(1)
+  }
+
+  const changeStatus = (event) => {
+    setStatus(event.target.value)
+    setPage(1)
+  }
+
+  const changeSearch = (event) => {
+    setSearchText(event.target.value)
+    setPage(1)
+  }
+
+  const goToPage = (next) => {
+    setPage(next)
+    requestAnimationFrame(() => {
+      document.getElementById('requests-list-title')?.scrollIntoView({
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+        block: 'start',
+      })
+    })
+  }
+
+  const refresh = async () => {
+    setRefreshing(true)
+    await load()
+    setRefreshing(false)
+  }
+
+  const isNarrowed = Boolean(searchText.trim()) || status !== 'all'
 
   const cancelRequest = async (request) => {
     setCanceling(true)
@@ -232,46 +352,86 @@ function MyRequests({ onNavigate }) {
           <p className="requests-loading" role="status">Loading your requests...</p>
         ) : items !== null && (
           <>
-            <section className="request-summary-grid" aria-label="Reservation summary">
-              {SUMMARY.map(({ key, label }) => (
-                <article className={`request-summary-card request-summary-${key}`} key={key}>
-                  <span className="request-summary-label">{label}</span>
-                  <strong>{counts[key] || 0}</strong>
-                </article>
-              ))}
-            </section>
+            <section className="request-list-section" aria-labelledby="requests-list-title">
+              <h2 id="requests-list-title" className="staff-visually-hidden">Your reservation requests</h2>
 
-            <section ref={requestListRef} className="request-list-section" aria-labelledby="requests-list-title">
-              <div className="request-list-heading">
-                <div>
-                  <h2 id="requests-list-title">Reservation history</h2>
-                  <p>Review and manage your requests</p>
-                </div>
-                <span className="request-total">{items.length} {items.length === 1 ? 'request' : 'requests'}</span>
+              <div className="request-tabs" role="group" aria-label="Choose which requests to show">
+                {TABS.map(({ key, label }) => (
+                  <button
+                    className={`request-tab${tab === key ? ' active' : ''}`}
+                    type="button"
+                    key={key}
+                    aria-pressed={tab === key}
+                    onClick={() => selectTab(key)}
+                  >
+                    {label} ({tabCounts[key]})
+                  </button>
+                ))}
               </div>
 
-              <div className="request-filter-list" role="group" aria-label="Filter reservations by status">
-                {FILTERS.map(({ key, label }) => {
-                  const number = key === 'all' ? items.length : counts[key] || 0
-                  return (
-                    <button
-                      className={`request-filter${filter === key ? ' active' : ''}`}
-                      type="button"
-                      key={key}
-                      aria-pressed={filter === key}
-                      onClick={() => selectFilter(key)}
-                    >
-                      <span>{label}</span>
-                      <span className="request-filter-count">{number}</span>
-                    </button>
-                  )
-                })}
+              <div className="request-toolbar">
+                <form className="request-search" role="search" onSubmit={(event) => event.preventDefault()}>
+                  <label className="staff-visually-hidden" htmlFor="request-search-input">Search your requests</label>
+                  <svg className="request-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <circle cx="11" cy="11" r="7" />
+                    <path d="m20 20-3.5-3.5" />
+                  </svg>
+                  <input
+                    id="request-search-input"
+                    type="search"
+                    value={searchText}
+                    onChange={changeSearch}
+                    placeholder="Search by room, purpose, date or status"
+                    autoComplete="off"
+                  />
+                </form>
+                <button
+                  className={`request-refresh${refreshing ? ' is-refreshing' : ''}`}
+                  type="button"
+                  onClick={refresh}
+                  disabled={refreshing}
+                  aria-label={refreshing ? 'Refreshing requests' : 'Refresh requests'}
+                  title="Refresh requests"
+                >
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M20 12a8 8 0 1 1-2.6-5.9" />
+                    <path d="M20 4v5h-5" />
+                  </svg>
+                </button>
+                <div className="request-filters">
+                  <label className="request-filter">
+                    <span>Sort by</span>
+                    <select value={sort} onChange={changeSort}>
+                      {SORT_OPTIONS.map(({ key, label }) => (
+                        <option key={key} value={key}>{label}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="request-filter">
+                    <span>Status</span>
+                    <select value={status} onChange={changeStatus}>
+                      <option value="all">All statuses</option>
+                      {STATUS_OPTIONS.map(({ key, label }) => (
+                        <option key={key} value={key} disabled={!counts[key]}>{label} ({counts[key] || 0})</option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+              </div>
+
+              <div className="request-list-bar">
+                <p className="request-range" aria-live="polite">
+                  {filteredItems.length === 0
+                    ? '0 requests'
+                    : `Showing ${pageStart + 1}–${pageStart + pageItems.length} of ${filteredItems.length}${isNarrowed ? ` (filtered from ${tabItems.length})` : ''}`}
+                </p>
+                <RequestPagination page={currentPage} totalPages={totalPages} onChange={goToPage} />
               </div>
 
               {filteredItems.length > 0 ? (
-                <div className="request-card-list" aria-live="polite">
-                  {filteredItems.map((request) => (
-                    <MyRequestCard
+                <div className="request-row-list">
+                  {pageItems.map((request) => (
+                    <MyRequestRow
                       key={request.id}
                       request={request}
                       onViewDetails={() => setDialog({ type: 'details', request })}
@@ -298,9 +458,31 @@ function MyRequests({ onNavigate }) {
                 </div>
               ) : (
                 <div className="card requests-empty-state requests-filter-empty" role="status">
-                  <h3>No reservations found under this status.</h3>
-                  <button className="link-btn" type="button" onClick={() => setFilter('all')}>
-                    Show all requests
+                  <h3>
+                    {searchText.trim()
+                      ? `No requests match “${searchText.trim()}”.`
+                      : isNarrowed
+                        ? `You have no ${status} requests here.`
+                        : tab === 'active'
+                          ? 'You have no active requests.'
+                          : 'Your history is empty.'}
+                  </h3>
+                  <button
+                    className="link-btn"
+                    type="button"
+                    onClick={() => {
+                      if (searchText.trim() || isNarrowed) {
+                        setSearchText('')
+                        setStatus('all')
+                        setPage(1)
+                      } else {
+                        selectTab(tab === 'active' ? 'history' : 'active')
+                      }
+                    }}
+                  >
+                    {searchText.trim() || isNarrowed
+                      ? 'Clear search and filters'
+                      : tab === 'active' ? 'View history' : 'View active requests'}
                   </button>
                 </div>
               )}
@@ -309,7 +491,8 @@ function MyRequests({ onNavigate }) {
         )}
       </div>
 
-      {dialog && activeRequest && (
+      {/* Rendered on body so it centres on the screen, not on the page section */}
+      {dialog && activeRequest && createPortal(
         <div
           className={`request-dialog-backdrop${['delete', 'cancel'].includes(dialog.type) ? ' request-confirm-backdrop' : ''}`}
           onClick={() => !canceling && !deleting && setDialog(null)}
@@ -404,7 +587,8 @@ function MyRequests({ onNavigate }) {
               </>
             )}
           </section>
-        </div>
+        </div>,
+        document.body,
       )}
     </section>
   )

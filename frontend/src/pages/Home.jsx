@@ -66,7 +66,9 @@ const HOME_TITLE_WORDS = [
 ];
 
 function Home({ onNavigate }) {
-  const [rooms, setRooms] = useState(() => roomsByToken.get(getToken()) ?? null);
+  const [rooms, setRooms] = useState(
+    () => roomsByToken.get(getToken()) ?? null,
+  );
   const [error, setError] = useState("");
   const [now, setNow] = useState(() => new Date());
 

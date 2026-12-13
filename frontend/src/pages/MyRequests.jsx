@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import MyRequestCard from '../components/MyRequestCard.jsx'
+import MyRequestRow from '../components/MyRequestRow.jsx'
 import { api } from '../api.js'
 import { cap, fmtDate, scrollToElement, timeRange } from '../utils.js'
 
@@ -9,12 +9,6 @@ const FILTERS = [
   { key: 'approved', label: 'Approved' },
   { key: 'declined', label: 'Declined' },
   { key: 'cancelled', label: 'Cancelled' },
-]
-
-const SUMMARY = [
-  { key: 'pending', label: 'Pending' },
-  { key: 'approved', label: 'Approved' },
-  { key: 'declined', label: 'Declined' },
 ]
 
 function MyRequests({ onNavigate }) {
@@ -188,10 +182,9 @@ function MyRequests({ onNavigate }) {
   return (
     <section className="my-requests-page">
       <div className="my-requests-content">
-        <header className="page-head">
-          <p className="eyebrow">RESERVATION TRACKING</p>
-          <h1 className="page-title">My requests</h1>
-          <p className="page-sub">Track your room reservation requests and check their approval status.</p>
+        <header className="campus-page-banner">
+          <h1>My reservations</h1>
+          <p>Track your lab requests and view staff decisions.</p>
         </header>
 
         {error && (
@@ -205,78 +198,71 @@ function MyRequests({ onNavigate }) {
         {items === null && loading ? (
           <p className="requests-loading" role="status">Loading your requests...</p>
         ) : items !== null && (
-          <>
-            <section className="request-summary-grid" aria-label="Reservation summary">
-              {SUMMARY.map(({ key, label }) => (
-                <article className={`request-summary-card request-summary-${key}`} key={key}>
-                  <span className="request-summary-label">{label}</span>
-                  <strong>{counts[key] || 0}</strong>
-                </article>
-              ))}
-            </section>
-
-            <section ref={requestListRef} className="request-list-section" aria-labelledby="requests-list-title">
-              <div className="request-list-heading">
-                <div>
-                  <h2 id="requests-list-title">Reservation history</h2>
-                  <p>Review and manage your requests</p>
-                </div>
-                <span className="request-total">{items.length} {items.length === 1 ? 'request' : 'requests'}</span>
+          <section ref={requestListRef} className="request-list-section" aria-labelledby="requests-list-title">
+            <div className="request-list-heading">
+              <div>
+                <h2 id="requests-list-title">Reservation history</h2>
               </div>
+              <span className="request-total">{items.length} {items.length === 1 ? 'request' : 'requests'}</span>
+            </div>
 
-              <div className="request-filter-list" role="group" aria-label="Filter reservations by status">
-                {FILTERS.map(({ key, label }) => {
-                  const number = key === 'all' ? items.length : counts[key] || 0
-                  return (
-                    <button
-                      className={`request-filter${filter === key ? ' active' : ''}`}
-                      type="button"
-                      key={key}
-                      aria-pressed={filter === key}
-                      onClick={() => selectFilter(key)}
-                    >
-                      <span>{label}</span>
-                      <span className="request-filter-count">{number}</span>
-                    </button>
-                  )
-                })}
+            <div className="request-filter-list" role="group" aria-label="Filter reservations by status">
+              {FILTERS.map(({ key, label }) => {
+                const number = key === 'all' ? items.length : counts[key] || 0
+                return (
+                  <button
+                    className={`request-filter${filter === key ? ' active' : ''}`}
+                    type="button"
+                    key={key}
+                    aria-pressed={filter === key}
+                    onClick={() => selectFilter(key)}
+                  >
+                    <span>{label}</span>
+                    <span className="request-filter-count">{number}</span>
+                  </button>
+                )
+              })}
+            </div>
+
+            {filteredItems.length > 0 ? (
+              <div className="campus-panel campus-table-scroll" role="region" aria-labelledby="requests-list-title" tabIndex={0}>
+                <table className="campus-table">
+                  <thead><tr><th scope="col">Room</th><th scope="col">When</th><th scope="col">Purpose</th><th scope="col">Group</th><th scope="col">Status</th></tr></thead>
+                  <tbody>
+                    {filteredItems.map((request) => (
+                      <MyRequestRow
+                        key={request.id}
+                        request={request}
+                        onViewDetails={() => setDialog({ type: 'details', request })}
+                        onViewReason={() => setDialog({ type: 'reason', request })}
+                        onCancel={() => setDialog({ type: 'cancel', request })}
+                        onDelete={() => {
+                          setDeleteError('')
+                          setDialog({ type: 'delete', request })
+                        }}
+                        onFindAnother={() => onNavigate?.('find')}
+                      />
+                    ))}
+                  </tbody>
+                </table>
               </div>
-
-              {filteredItems.length > 0 ? (
-                <div className="request-card-list" aria-live="polite">
-                  {filteredItems.map((request) => (
-                    <MyRequestCard
-                      key={request.id}
-                      request={request}
-                      onViewDetails={() => setDialog({ type: 'details', request })}
-                      onViewReason={() => setDialog({ type: 'reason', request })}
-                      onCancel={() => setDialog({ type: 'cancel', request })}
-                      onDelete={() => {
-                        setDeleteError('')
-                        setDialog({ type: 'delete', request })
-                      }}
-                      onFindAnother={() => onNavigate?.('find')}
-                    />
-                  ))}
-                </div>
-              ) : items.length === 0 ? (
-                <div className="card requests-empty-state">
-                  <h3>You haven't submitted any reservation requests yet.</h3>
-                  <p>Find an available room for your next class or activity.</p>
-                  <button className="btn btn-primary" type="button" onClick={() => onNavigate?.('find')}>
-                    Find an Available Room
-                  </button>
-                </div>
-              ) : (
-                <div className="card requests-empty-state requests-filter-empty" role="status">
-                  <h3>No reservations found under this status.</h3>
-                  <button className="link-btn" type="button" onClick={() => setFilter('all')}>
-                    Show all requests
-                  </button>
-                </div>
-              )}
-            </section>
-          </>
+            ) : items.length === 0 ? (
+              <div className="card requests-empty-state">
+                <h3>You haven't submitted any reservation requests yet.</h3>
+                <p>Find an available room for your next class or activity.</p>
+                <button className="btn btn-primary" type="button" onClick={() => onNavigate?.('find')}>
+                  Find an Available Room
+                </button>
+              </div>
+            ) : (
+              <div className="card requests-empty-state requests-filter-empty" role="status">
+                <h3>No reservations found under this status.</h3>
+                <button className="link-btn" type="button" onClick={() => setFilter('all')}>
+                  Show all requests
+                </button>
+              </div>
+            )}
+          </section>
         )}
       </div>
 

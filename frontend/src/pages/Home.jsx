@@ -1,8 +1,7 @@
-import { Fragment, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { fmtDate } from "../utils.js";
-import { TextLoader } from "generative-loaders";
-import "generative-loaders/styles.css";
+import CampusIcon from "../components/CampusIcon.jsx";
 
 const STATUS = {
   free: { label: "Free", className: "free" },
@@ -14,25 +13,27 @@ const STATUS = {
 
 const DESTINATIONS = [
   {
-    number: "01",
+    key: "find",
+    icon: "search",
     title: "Find a room",
     description:
-      "Enter your schedule and class size. Get the free rooms ranked by best fit.",
+      "Enter your schedule and class size. Get the free labs ranked by best fit.",
     badge: "Rule ranked",
   },
   {
-    number: "02",
+    key: "availability",
+    icon: "pulse",
     title: "Availability",
     description:
-      "See which rooms are free, in use, reserved, or pending approval.",
+      "See which labs are free, in use, reserved, or pending approval.",
     badge: "Updates every 30 seconds",
   },
   {
-    number: "03",
+    key: "requests",
+    icon: "calendar",
     title: "My requests",
     description:
       "Track your reservation requests. Pending, approved or declined.",
-    badge: "Staff review each request",
   },
 ];
 
@@ -50,17 +51,6 @@ const STEPS = [
     title: "Request the room",
     description: "Staff approve or decline your request.",
   },
-];
-
-const HOME_TITLE_WORDS = [
-  "Find",
-  "a",
-  "computer",
-  "room",
-  "that",
-  "fits",
-  "your",
-  "class.",
 ];
 
 function Home({ onNavigate }) {
@@ -101,25 +91,8 @@ function Home({ onNavigate }) {
     <section className="home-page">
       <section className="home-hero" aria-labelledby="home-title">
         <div className="home-intro">
-          <p className="home-eyebrow">COT Comlab · Room Reservation System</p>
-          <h1
-            id="home-title"
-            aria-label="Find a computer room that fits your class."
-          >
-            <span className="text-loader" aria-hidden="true">
-              {HOME_TITLE_WORDS.map((word, index) => (
-                <Fragment key={word}>
-                  <span
-                    className="text-loader-word"
-                    style={{ "--word-index": index }}
-                  >
-                    <TextLoader text={word} variant="cascade" />
-                  </span>
-                  {index < HOME_TITLE_WORDS.length - 1 ? " " : null}
-                </Fragment>
-              ))}
-            </span>
-          </h1>
+          <p className="home-eyebrow">College of Technology</p>
+          <h1 id="home-title">Find a lab for your class.</h1>
           <p className="home-description">
             Check which rooms are free, get the best fit for your class size and
             track your requests in one place.
@@ -130,7 +103,7 @@ function Home({ onNavigate }) {
               type="button"
               onClick={() => onNavigate("find")}
             >
-              Find a room
+              Find a room <CampusIcon name="arrow" />
             </button>
             <button
               className="home-button home-button-secondary"
@@ -145,7 +118,7 @@ function Home({ onNavigate }) {
         <section className="home-live-card" aria-labelledby="home-live-title">
           <div className="home-live-heading">
             <div>
-              <h2 id="home-live-title">Rooms right now</h2>
+              <h2 id="home-live-title">Labs right now</h2>
               <p>Current availability</p>
             </div>
             <div className="home-clock-group">
@@ -254,17 +227,15 @@ function Home({ onNavigate }) {
       </section>
 
       <section className="home-destinations" aria-label="RoomWatch pages">
-        {DESTINATIONS.map(({ number, title, description, badge }) => (
-          <article className="home-destination" key={number}>
-            <span className="home-destination-top">
-              <span className="home-destination-number">{number}</span>
-              <span className="home-destination-badge">{badge}</span>
-            </span>
+        {DESTINATIONS.map(({ key, icon, title, description }) => (
+          <button className="home-destination" type="button" key={key} onClick={() => onNavigate(key)}>
+            <span className="campus-tile-icon"><CampusIcon name={icon} /></span>
             <span className="home-destination-copy">
               <strong>{title}</strong>
               <span>{description}</span>
             </span>
-          </article>
+            <span className="destination-arrow"><CampusIcon name="arrow" /></span>
+          </button>
         ))}
       </section>
 

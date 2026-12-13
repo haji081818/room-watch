@@ -160,10 +160,9 @@ function StaffReservations() {
 
   return (
     <section className="staff-dashboard staff-list-page">
-      <header className="staff-hero">
-        <p className="staff-eyebrow">COT Comlab · Staff</p>
-        <h1>Reservations</h1>
-        <p>Review and track reservation requests across all rooms.</p>
+      <header className="campus-page-banner">
+        <h1>Reservation approvals</h1>
+        <p>Review and track reservation requests across all laboratories.</p>
       </header>
 
       {toast && <div className={`staff-toast staff-toast-${toast.kind}${toastClosing ? ' staff-toast-closing' : ''}`} role="status">{toast.message}</div>}
@@ -236,109 +235,118 @@ function StaffReservations() {
         ) : !hasLoaded ? (
           <p className="staff-empty" role="status">Reservations could not be loaded.</p>
         ) : visibleReservations.length ? (
-          <div className="staff-request-list">
-            {visibleReservations.map((reservation) => (
-              <article className="staff-request" key={reservation.id}>
-                <div className="staff-request-copy">
-                  <div className="staff-request-title">
-                    <h3>{reservation.userName}</h3>
-                    {reservation.status === 'pending' && clashes.has(reservation.id) && (
-                      <span className="staff-chip staff-chip-clash">Clash</span>
-                    )}
-                  </div>
-                  <p>{reservation.roomName}</p>
-                  <p>
-                    {fmtDate(reservation.date)} <span aria-hidden="true">·</span>{' '}
-                    {timeRange(reservation.startTime, reservation.endTime)}
-                  </p>
-                  <p><strong>Purpose:</strong> {reservation.purpose || 'Purpose not provided.'}</p>
-                </div>
-                <div className="staff-actions">
-                  {confirmDeleteId === reservation.id && ['declined', 'cancelled'].includes(reservation.status) ? (
-                    <div className="staff-delete-confirm" role="group" aria-label="Confirm reservation deletion">
-                      <p>
-                        Permanently delete {reservation.roomName} for {reservation.userName}?
-                        An approved booking will release its time slot.
-                      </p>
-                      <div className="staff-delete-confirm-actions">
-                        <button
-                          ref={deleteCancelRef}
-                          type="button"
-                          className="staff-button staff-button-secondary"
-                          disabled={Boolean(working)}
-                          onClick={cancelDelete}
-                        >
-                          Keep reservation
-                        </button>
-                        <button
-                          type="button"
-                          className="staff-button staff-button-danger"
-                          disabled={Boolean(working)}
-                          onClick={() => deleteReservation(reservation.id)}
-                        >
-                          {working === `${reservation.id}-delete` ? 'Deleting…' : 'Delete permanently'}
-                        </button>
-                      </div>
-                    </div>
-                  ) : decliningId === reservation.id ? (
-                    <StaffDeclineForm
-                      value={declineReason}
-                      onChange={(event) => setDeclineReason(event.target.value)}
-                      onCancel={() => {
-                        setDecliningId(null)
-                        setDeclineReason('')
-                      }}
-                      onSubmit={(event) => submitDecline(event, reservation.id)}
-                      disabled={working === `${reservation.id}-decline`}
-                    />
-                  ) : (
-                    <>
-                      {reservation.status === 'pending' ? (
-                        <>
-                          <button
-                            type="button"
-                            className="staff-button staff-button-primary"
-                            disabled={Boolean(working)}
-                            onClick={() => decide(reservation.id, 'approve')}
-                          >
-                            {working === `${reservation.id}-approve` ? 'Approving…' : 'Approve'}
-                          </button>
-                          <button
-                            type="button"
-                            className="staff-button staff-button-secondary"
-                            disabled={Boolean(working)}
-                            onClick={() => {
-                              setDecliningId(reservation.id)
+          <div className="campus-table-scroll" role="region" aria-labelledby="reservations-heading" tabIndex={0}>
+            <table className="campus-table">
+              <thead>
+                <tr>
+                  <th scope="col">Room</th>
+                  <th scope="col">When</th>
+                  <th scope="col">Purpose</th>
+                  <th scope="col">Group</th>
+                  <th scope="col">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visibleReservations.map((reservation) => (
+                  <tr key={reservation.id}>
+                    <td>{reservation.roomName}<br /><small>{reservation.userName}</small></td>
+                    <td className="campus-mono campus-table-time">
+                      {fmtDate(reservation.date)}<br />{timeRange(reservation.startTime, reservation.endTime)}
+                    </td>
+                    <td>{reservation.purpose || 'Purpose not provided.'}</td>
+                    <td className="campus-mono">{reservation.students}</td>
+                    <td>
+                      <span className={`staff-chip staff-chip-${reservation.status}`}>
+                        {reservation.status[0].toUpperCase()}{reservation.status.slice(1)}
+                      </span>
+                      {reservation.status === 'pending' && clashes.has(reservation.id) && (
+                        <> <span className="staff-chip staff-chip-clash">Schedule conflict</span></>
+                      )}
+                      <div className="campus-actions campus-table-actions">
+                        {confirmDeleteId === reservation.id && ['declined', 'cancelled'].includes(reservation.status) ? (
+                          <div className="staff-delete-confirm" role="group" aria-label="Confirm reservation deletion">
+                            <p>
+                              Permanently delete {reservation.roomName} for {reservation.userName}?
+                              An approved booking will release its time slot.
+                            </p>
+                            <div className="staff-delete-confirm-actions">
+                              <button
+                                ref={deleteCancelRef}
+                                type="button"
+                                className="staff-button staff-button-secondary"
+                                disabled={Boolean(working)}
+                                onClick={cancelDelete}
+                              >
+                                Keep reservation
+                              </button>
+                              <button
+                                type="button"
+                                className="staff-button staff-button-danger"
+                                disabled={Boolean(working)}
+                                onClick={() => deleteReservation(reservation.id)}
+                              >
+                                {working === `${reservation.id}-delete` ? 'Deleting…' : 'Delete permanently'}
+                              </button>
+                            </div>
+                          </div>
+                        ) : decliningId === reservation.id ? (
+                          <StaffDeclineForm
+                            value={declineReason}
+                            onChange={(event) => setDeclineReason(event.target.value)}
+                            onCancel={() => {
+                              setDecliningId(null)
                               setDeclineReason('')
                             }}
-                          >
-                            Decline
-                          </button>
-                        </>
-                      ) : (
-                        <span className={`staff-chip staff-chip-${reservation.status}`}>
-                          {reservation.status[0].toUpperCase()}{reservation.status.slice(1)}
-                        </span>
-                      )}
-                      {['declined', 'cancelled'].includes(reservation.status) && (
-                        <button
-                          type="button"
-                          className="staff-button staff-button-danger"
-                          disabled={Boolean(working)}
-                          aria-label={`Delete reservation for ${reservation.userName}`}
-                          onClick={(event) => {
-                            deleteTriggerRef.current = event.currentTarget
-                            setConfirmDeleteId(reservation.id)
-                          }}
-                        >
-                          Delete
-                        </button>
-                      )}
-                    </>
-                  )}
-                </div>
-              </article>
-            ))}
+                            onSubmit={(event) => submitDecline(event, reservation.id)}
+                            disabled={working === `${reservation.id}-decline`}
+                          />
+                        ) : (
+                          <>
+                            {reservation.status === 'pending' ? (
+                              <>
+                                <button
+                                  type="button"
+                                  className="staff-button staff-button-primary"
+                                  disabled={Boolean(working) || clashes.has(reservation.id)}
+                                  onClick={() => decide(reservation.id, 'approve')}
+                                >
+                                  {working === `${reservation.id}-approve` ? 'Approving…' : 'Approve'}
+                                </button>
+                                <button
+                                  type="button"
+                                  className="staff-button staff-button-secondary"
+                                  disabled={Boolean(working)}
+                                  onClick={() => {
+                                    setDecliningId(reservation.id)
+                                    setDeclineReason('')
+                                  }}
+                                >
+                                  Decline
+                                </button>
+                              </>
+                            ) : null}
+                            {['declined', 'cancelled'].includes(reservation.status) && (
+                              <button
+                                type="button"
+                                className="staff-button staff-button-danger"
+                                disabled={Boolean(working)}
+                                aria-label={`Delete reservation for ${reservation.userName}`}
+                                onClick={(event) => {
+                                  deleteTriggerRef.current = event.currentTarget
+                                  setConfirmDeleteId(reservation.id)
+                                }}
+                              >
+                                Delete
+                              </button>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         ) : (
           <p className="staff-empty" role="status">No reservations match this filter.</p>

@@ -1,105 +1,108 @@
-import { useEffect, useState } from "react";
-import LabCard from "../components/LabCard.jsx";
-import { api } from "../api.js";
+import { useEffect, useState } from 'react'
+import { api } from '../api.js'
+import LabCard from '../components/LabCard.jsx'
+import { campusTime, time12, timeRange } from '../utils.js'
 
-const STATUS_CARDS = [
-  { key: "free", label: "Free", tone: "free" },
-  { key: "inuse", label: "In Use", tone: "inuse" },
-  { key: "reserved", label: "Reserved", tone: "reserved" },
-  { key: "pending", label: "Pending approval", tone: "pending" },
-  { key: "maintenance", label: "Maintenance", tone: "maintenance" },
-];
+const OPEN = 7 * 60
+const CLOSE = 19 * 60
+const position = (minutes) => 100 * (minutes - OPEN) / (CLOSE - OPEN)
+const STATUS = {
+  free: 'Available',
+  soon: 'Free soon',
+  reserved: 'Reserved',
+  inuse: 'In class',
+  pending: 'Pending approval',
+  maintenance: 'Maintenance',
+  closed: 'Closed',
+}
 
-function Availability() {
-  const [snapshot, setSnapshot] = useState(null);
-  const [error, setError] = useState("");
-  const [lastUpdated, setLastUpdated] = useState(null);
-  const [retrying, setRetrying] = useState(false);
-  const [retryKey, setRetryKey] = useState(0);
+function segmentName(segment) {
+  if (segment.state === 'reserved' && segment.purpose) {
+    return segment.requesterName ? `${segment.purpose} · ${segment.requesterName}` : segment.purpose
+  }
+  return STATUS[segment.state]
+}
+
+function roomStatus(room, now) {
+  if (room.state === 'maintenance') return { state: 'maintenance', details: room.note }
+  if (now < OPEN || now >= CLOSE) {
+    return { state: 'closed', details: 'Outside booking hours', when: '7:00 AM to 7:00 PM' }
+  }
+  const blocks = room.timeline.filter((block) => block.state !== 'free')
+  const active = blocks.find(({ start, end }) => start <= now && now < end)
+  const next = blocks.find(({ start }) => start > now)
+  if (!active) {
+    return {
+      state: 'free',
+      details: next ? `Next: ${segmentName(next)}` : 'No more bookings today',
+      when: next ? `Free until ${time12(next.start)}` : 'Free for the rest of the day',
+    }
+  }
+
+  let opens = active.end
+  for (const block of blocks) {
+    if (block.start <= opens) opens = Math.max(opens, block.end)
+  }
+  const soon = opens < CLOSE && opens - now <= 30
+  return {
+    state: soon && active.state !== 'pending' ? 'soon' : active.state,
+    details: segmentName(active),
+    when: opens === CLOSE ? 'No more openings today' : soon ? `Opens in ${opens - now} min` : `Opens at ${time12(opens)}`,
+  }
+}
+
+function Availability({ revision, onReserve }) {
+  const [snapshot, setSnapshot] = useState(null)
+  const [error, setError] = useState('')
+  const [retry, setRetry] = useState(0)
+  const [building, setBuilding] = useState('')
+  const [type, setType] = useState('')
+  const [capacity, setCapacity] = useState('')
+  const [status, setStatus] = useState('')
 
   useEffect(() => {
-    let alive = true;
-    const load = () => {
-      api("/availability")
-        .then((data) => {
-          if (!alive) return;
-          setSnapshot(data);
-          setLastUpdated(new Date());
-          setError("");
-        })
-        .catch((err) => {
-          if (alive) setError(err.message);
-        })
-        .finally(() => {
-          if (alive) setRetrying(false);
-        });
-    };
+    let active = true
+    let pending = false
+    const load = async () => {
+      if (pending) return
+      pending = true
+      try {
+        const data = await api('/availability')
+        if (active) {
+          setSnapshot({ ...data, clock: campusTime() })
+          setError('')
+        }
+      } catch (err) {
+        if (active) setError(err.message)
+      } finally {
+        pending = false
+      }
+    }
+    void load()
+    const timer = setInterval(load, 30000)
+    return () => { active = false; clearInterval(timer) }
+  }, [retry, revision])
 
-    load();
-    const timer = setInterval(load, 30000);
-    return () => {
-      alive = false;
-      clearInterval(timer);
-    };
-  }, [retryKey]);
-
-  const rooms = snapshot?.rooms ?? [];
-  const date = snapshot?.date;
-  const dateLabel = date
-    ? new Date(`${date}T12:00:00`).toLocaleDateString("en-US", {
-        weekday: "long",
-        month: "long",
-        day: "numeric",
-        year: "numeric",
-      })
-    : "";
-  const count = (state) =>
-    rooms.filter((room) => (room.badgeState || room.state) === state).length;
+  const rooms = snapshot?.rooms ?? []
+  const clock = snapshot?.clock
+  const rows = rooms.map((room) => ({ room, ...roomStatus(room, clock.minutes) }))
+  const buildings = [...new Set(rooms.map((room) => room.building).filter(Boolean))]
+  const types = [...new Set(rooms.map((room) => room.type).filter(Boolean))]
+  const shown = rows.filter(({ room, state }) => (
+    (!buildings.includes(building) || room.building === building) && (!types.includes(type) || room.type === type)
+    && room.seats >= Number(capacity) && (!status || state === status)
+  ))
 
   return (
-    <section className="availability-page">
-      <header className="page-head">
-        <p className="eyebrow">LIVE ROOM STATUS</p>
-        <h1 className="page-title">Computer room availability</h1>
-        <p className="page-sub">
-          View today’s room schedules and current availability across all
-          computer rooms.
-        </p>
-      </header>
-
+    <section aria-labelledby="board-title">
+      <h2 id="board-title">Live campus board</h2>
       {error && (
-        <div className="alert availability-error">
-          <div className="availability-error-copy" role="alert">
-            <span>{error}</span>
-            {snapshot && lastUpdated && (
-              <span className="availability-stale">
-                Showing the last successful update from{" "}
-                {lastUpdated.toLocaleTimeString("en-US", {
-                  hour: "numeric",
-                  minute: "2-digit",
-                })}. Availability may be out of date.
-              </span>
-            )}
-          </div>
-          <button
-            className="link-btn availability-retry"
-            type="button"
-            disabled={retrying}
-            onClick={() => {
-              setRetrying(true);
-              setRetryKey((current) => current + 1);
-            }}
-          >
-            {retrying ? "Retrying…" : "Try again"}
-          </button>
+        <div className="campus-actions campus-error" role="alert">
+          <span>{error}{snapshot && ' Showing the last successful update.'}</span>
+          <button type="button" onClick={() => setRetry((value) => value + 1)}>Try again</button>
         </div>
       )}
-      {!snapshot && !error && (
-        <p className="empty" role="status">
-          Loading availability…
-        </p>
-      )}
-
+      {!snapshot && !error && <p role="status">Loading availability…</p>}
       {snapshot && (
         <>
           <div className="availability-context">
@@ -108,7 +111,7 @@ function Availability() {
               <strong>{dateLabel}</strong>
             </div>
             <div className="availability-context-item availability-total">
-              <span>Total rooms</span>
+              <span>Total laboratories</span>
               <strong>{rooms.length}</strong>
             </div>
             <p className="availability-refresh">Updates every 30 seconds</p>
@@ -116,7 +119,7 @@ function Availability() {
 
           <div
             className="availability-stat-grid"
-            aria-label="Room status summary"
+            aria-label="Laboratory status summary"
             aria-live="polite"
           >
             {STATUS_CARDS.map(({ key, label, tone }) => (
@@ -128,11 +131,9 @@ function Availability() {
                   />
                   <span>{label}</span>
                 </div>
-                <strong className="availability-stat-value">
-                  {count(key)}
-                </strong>
-              </article>
+              </LabCard>
             ))}
+            {!shown.length && <p className="campus-padding">{rooms.length ? 'No rooms match. Lower the capacity or clear a filter.' : 'No rooms are listed yet.'}</p>}
           </div>
 
           <section
@@ -141,18 +142,18 @@ function Availability() {
           >
             <div className="availability-section-heading">
               <div>
-                <h2 id="laboratories-heading">Rooms</h2>
+                <h2 id="laboratories-heading">Laboratories</h2>
                 <p>Daily schedules from 7:00 AM to 7:00 PM</p>
               </div>
               <span>
                 {rooms.length}{" "}
-                {rooms.length === 1 ? "room" : "rooms"}
+                {rooms.length === 1 ? "laboratory" : "laboratories"}
               </span>
             </div>
 
             {rooms.length === 0 ? (
               <div className="card empty-state">
-                <h3>No room data available</h3>
+                <h3>No laboratory data available</h3>
                 <p>Room schedules will appear here when they are available.</p>
               </div>
             ) : (
@@ -166,7 +167,7 @@ function Availability() {
         </>
       )}
     </section>
-  );
+  )
 }
 
-export default Availability;
+export default Availability

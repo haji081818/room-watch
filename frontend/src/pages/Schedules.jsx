@@ -274,9 +274,9 @@ function Schedules() {
           <h2 id="schedule-room-title">Choose a lab</h2>
         </div>
         {roomsLoading ? (
-          <p className="schedule-loading" role="status">Loading rooms…</p>
+          <p className="schedule-loading" role="status">Loading labs…</p>
         ) : rooms.length ? (
-          <div className="room-tabs" role="group" aria-label="Rooms">
+          <div className="room-tabs" role="group" aria-label="Labs">
             {rooms.map((r) => (
               <button
                 key={r.id}
@@ -296,13 +296,13 @@ function Schedules() {
           </div>
         ) : (
           <p className="schedule-empty-copy" role="status">
-            No rooms are available to schedule.
+            No labs are available to schedule.
           </p>
         )}
       </section>
 
       {pendingRoomId !== null && (
-        <div className="schedule-switch-confirm" role="group" aria-label="Confirm room switch">
+        <div className="schedule-switch-confirm" role="group" aria-label="Confirm lab switch">
           <p>
             Discard your unsaved schedule changes and switch to{' '}
             <strong>{rooms.find((r) => r.id === pendingRoomId)?.name}</strong>?
@@ -428,7 +428,7 @@ function Schedules() {
               <div className="schedule-editor-heading">
                 <div>
                   <h3 id="schedule-editor-title">{editing ? 'Edit class' : 'Add a class'}</h3>
-                  <p>Class times repeat every week for this room.</p>
+                  <p>Class times repeat every week for this lab.</p>
                 </div>
               </div>
               {editorError && <p className="alert" role="alert">{editorError}</p>}
@@ -612,10 +612,10 @@ function Schedules() {
               </h3>
               <p>
                 {selectedDay === null
-                  ? 'Add recurring class times to keep this room’s availability accurate.'
+                  ? 'Add recurring class times to keep this lab’s availability accurate.'
                   : items.length
-                    ? 'This room has classes on other days. You can view the full week or add a class for this day.'
-                    : 'Add the weekly classes for this room so students know when it is in use.'}
+                    ? 'This lab has classes on other days. You can view the full week or add a class for this day.'
+                    : 'Add the weekly classes for this lab so students know when it is in use.'}
               </p>
               <div className="schedule-empty-actions">
                 {selectedDay !== null && items.length > 0 && (

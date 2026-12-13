@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+﻿import { useEffect, useState } from 'react'
 import { api } from '../api.js'
 import LabCard from '../components/LabCard.jsx'
 import { campusTime, time12, timeRange } from '../utils.js'
@@ -105,65 +105,68 @@ function Availability({ revision, onReserve }) {
       {!snapshot && !error && <p role="status">Loading availability…</p>}
       {snapshot && (
         <>
-          <div className="availability-context">
-            <div className="availability-context-item">
-              <span>Current date</span>
-              <strong>{dateLabel}</strong>
-            </div>
-            <div className="availability-context-item availability-total">
-              <span>Total laboratories</span>
-              <strong>{rooms.length}</strong>
-            </div>
-            <p className="availability-refresh">Updates every 30 seconds</p>
+          <div className="campus-fields campus-filters">
+            {buildings.length > 0 && (
+              <label>Building
+                <select value={building} onChange={(event) => setBuilding(event.target.value)}>
+                  <option value="">All buildings</option>
+                  {buildings.map((name) => <option key={name}>{name}</option>)}
+                </select>
+              </label>
+            )}
+            {types.length > 0 && (
+              <label>Room type
+                <select value={type} onChange={(event) => setType(event.target.value)}>
+                  <option value="">All types</option>
+                  {types.map((name) => <option key={name}>{name}</option>)}
+                </select>
+              </label>
+            )}
+            <label>Minimum capacity<input type="number" min="0" placeholder="Any" value={capacity} onChange={(event) => setCapacity(event.target.value)} /></label>
+            <label>Live status
+              <select value={status} onChange={(event) => setStatus(event.target.value)}>
+                <option value="">All statuses</option>
+                {Object.entries(STATUS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+              </select>
+            </label>
           </div>
-
-          <div
-            className="availability-stat-grid"
-            aria-label="Laboratory status summary"
-            aria-live="polite"
-          >
-            {STATUS_CARDS.map(({ key, label, tone }) => (
-              <article className="availability-stat-card" key={key}>
-                <div className="availability-stat-label">
-                  <span
-                    className={`availability-status-dot ${tone}`}
-                    aria-hidden="true"
-                  />
-                  <span>{label}</span>
+          <p className="campus-muted" role="status">
+            {rows.filter((row) => row.state === 'free').length} of {rows.length} rooms available now. Showing {shown.length}.
+          </p>
+          <div className="campus-panel">
+            {shown.map(({ room, state, details, when }) => (
+              <LabCard key={room.id} room={room} onReserve={state === 'maintenance' ? undefined : () => onReserve(room)}>
+                <div>
+                  {details}
+                  <div className="campus-timeline" role="group" aria-label={`${room.name} schedule, 7 AM to 7 PM`}>
+                    {room.timeline.filter((block) => block.state !== 'free').map((block, index) => {
+                      const description = `${segmentName(block)} · ${timeRange(block.start, block.end)}`
+                      return (
+                        <span
+                          key={`${block.state}-${block.start}-${block.end}-${index}`}
+                          className={`campus-timeline-block ${block.state}`}
+                          style={{ left: `${position(block.start)}%`, width: `${position(block.end) - position(block.start)}%` }}
+                          role="img"
+                          tabIndex={0}
+                          aria-label={description}
+                          title={description}
+                        />
+                      )
+                    })}
+                    {clock.date === snapshot.date && clock.minutes >= OPEN && clock.minutes <= CLOSE && (
+                      <span className="campus-timeline-now" style={{ left: `${position(clock.minutes)}%` }} title={`Current time ${time12(clock.minutes)}`} aria-hidden="true" />
+                    )}
+                  </div>
+                </div>
+                <div>
+                  <span className={`campus-status status-${state}`}>{STATUS[state]}</span>
+                  {when && <div className="campus-mono">{when}</div>}
                 </div>
               </LabCard>
             ))}
             {!shown.length && <p className="campus-padding">{rooms.length ? 'No rooms match. Lower the capacity or clear a filter.' : 'No rooms are listed yet.'}</p>}
           </div>
-
-          <section
-            className="availability-labs"
-            aria-labelledby="laboratories-heading"
-          >
-            <div className="availability-section-heading">
-              <div>
-                <h2 id="laboratories-heading">Laboratories</h2>
-                <p>Daily schedules from 7:00 AM to 7:00 PM</p>
-              </div>
-              <span>
-                {rooms.length}{" "}
-                {rooms.length === 1 ? "laboratory" : "laboratories"}
-              </span>
-            </div>
-
-            {rooms.length === 0 ? (
-              <div className="card empty-state">
-                <h3>No laboratory data available</h3>
-                <p>Room schedules will appear here when they are available.</p>
-              </div>
-            ) : (
-              <div className="lab-grid">
-                {rooms.map((lab) => (
-                  <LabCard key={lab.id} lab={lab} date={date} />
-                ))}
-              </div>
-            )}
-          </section>
+          {rooms.length > 0 && <p><small>Bars show 7 AM–7 PM. Slate is class, amber is reserved, outlined amber is pending approval, and the maroon line is now.</small></p>}
         </>
       )}
     </section>

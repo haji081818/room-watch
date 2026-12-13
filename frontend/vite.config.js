@@ -5,7 +5,7 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   plugins: [react()],
   server: {
-    // Send /api calls to the Express backend so the browser never hits CORS
-    proxy: { '/api': 'http://127.0.0.1:3001' },
+    // Send /api calls to the Django backend so the browser never hits CORS
+    proxy: { '/api': 'http://127.0.0.1:8000' },
   },
 })

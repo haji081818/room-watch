@@ -48,37 +48,28 @@ function App() {
     setPage('find')
   }
 
-  if (!user) {
-    return <div className="shell"><Login onLogin={(u) => { setUser(u); setPage(u.role === 'staff' ? 'staff' : 'home') }} /></div>
+  const navigate = (nextPage) => {
+    setPage(nextPage)
+    window.scrollTo(0, 0)
   }
-
-  const logout = () => { clearToken(); setUser(null) }
-  const isStaff = user.role === 'staff'
-  const staffConsole = isStaff && STAFF_CONSOLE_PAGES.includes(page)
-  const showFooter = page === 'home' || (!staffConsole && MEMBER_FOOTER_PAGES.includes(page))
+  const isStaff = user?.role === 'staff'
+  const mainLayout = user && page === 'find' ? '' : ' campus-width'
 
   return (
-    <div className={staffConsole ? 'app-staff' : page === 'home' ? 'app-home' : ''}>
-      <div className={`shell${page === 'home' ? ' shell-home' : ''}${showFooter && page !== 'home' ? ' shell-footer-page' : ''}`}>
-        <NavBar tabs={staffConsole ? STAFF_DASHBOARD_TABS : isStaff ? STAFF_TABS : MEMBER_TABS} page={page} onNavigate={setPage} user={user} onLogout={logout} />
-        <main className="page-content" key={page}>
-          {page === 'home' && <Home onNavigate={setPage} />}
-          {page === 'find' && <FindLab onNavigate={setPage} />}
-          {page === 'availability' && <Availability />}
-          {page === 'requests' && <MyRequests onNavigate={setPage} />}
-          {page === 'schedules' && isStaff && <Schedules />}
-          {page === 'staff' && isStaff && <Staff />}
-          {page === 'reservations' && isStaff && <StaffReservations />}
-          {page === 'accounts' && isStaff && <StaffAccounts user={user} />}
-        </main>
-      </div>
-      {showFooter && (
-        <HomeFooter
-          onNavigate={setPage}
-          variant={page === 'home' ? 'home' : 'page'}
-        />
-      )}
-    </div>
+    <>
+      <a className="campus-skip-link" href="#main">Skip to content</a>
+      <NavBar tabs={user ? (isStaff ? STAFF_TABS : MEMBER_TABS) : []} page={page} onNavigate={navigate} user={user} onLogout={logout} />
+      <main id="main" tabIndex={-1} className={`page-content${mainLayout}${user ? '' : ' campus-entry'}`} key={page}>
+        {booting && <p className="campus-session-loading" role="status">Checking your session…</p>}
+        {!booting && !user && <Login onLogin={setUser} />}
+        {user && page === 'find' && <FindLab onNavigate={navigate} />}
+        {user && page === 'requests' && <MyRequests onNavigate={navigate} />}
+        {isStaff && page === 'schedules' && <Schedules />}
+        {isStaff && page === 'staff' && <Staff />}
+        {isStaff && page === 'reservations' && <StaffReservations />}
+        {isStaff && page === 'accounts' && <StaffAccounts user={user} />}
+      </main>
+    </>
   )
 }
 

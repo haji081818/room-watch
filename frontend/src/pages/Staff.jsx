@@ -406,17 +406,17 @@ function Staff() {
       <section className="staff-laboratories" aria-labelledby="labs-heading">
         <div className="staff-section-heading">
           <div>
-            <h2 id="labs-heading">Rooms</h2>
-            <p>Staff can close a room for maintenance.</p>
+            <h2 id="labs-heading">Laboratories</h2>
+            <p>Staff can close a lab for maintenance.</p>
           </div>
         </div>
         {!data && loading ? (
-          <div className="staff-lab-grid" aria-label="Loading rooms">
+          <div className="staff-lab-grid" aria-label="Loading laboratories">
             <div className="staff-card"><Skeleton /><Skeleton /></div>
             <div className="staff-card"><Skeleton /><Skeleton /></div>
           </div>
         ) : !data ? (
-          <p className="staff-empty" role="status">Room data could not be loaded.</p>
+          <p className="staff-empty" role="status">Laboratory data could not be loaded.</p>
         ) : data?.labs.length ? (
           <div className="staff-lab-grid">
             {data.labs.map((lab) => (
@@ -435,13 +435,13 @@ function Staff() {
                   disabled={Boolean(working)}
                   onClick={() => setMaintenance(lab)}
                 >
-                  {working === `lab-${lab.id}` ? 'Updating…' : lab.status === 'maintenance' ? 'Reopen room' : 'Close for maintenance'}
+                  {working === `lab-${lab.id}` ? 'Updating…' : lab.status === 'maintenance' ? 'Reopen lab' : 'Close for maintenance'}
                 </button>
               </article>
             ))}
           </div>
         ) : (
-          <p className="staff-empty" role="status">No room data available.</p>
+          <p className="staff-empty" role="status">No laboratory data available.</p>
         )}
       </section>
     </section>

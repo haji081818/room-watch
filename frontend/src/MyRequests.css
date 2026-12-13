@@ -218,9 +218,6 @@
 .my-requests-page .requests-empty-state {
   overflow-wrap: anywhere;
 }
-.my-requests-page .requests-loading::before {
-  border-top-color: var(--ui-focus);
-}
 .request-dialog {
   color: var(--text);
   border-radius: var(--campus-card-radius);

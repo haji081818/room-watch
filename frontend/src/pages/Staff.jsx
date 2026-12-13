@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../api.js'
 import StaffDeclineForm from '../components/StaffDeclineForm.jsx'
 import CampusIcon from '../components/CampusIcon.jsx'
+import { Skeleton, SkeletonRows } from '../components/Skeleton.jsx'
 import { fmtDate, timeRange } from '../utils.js'
 
 const DASHBOARD_REFRESH_INTERVAL = 15000
@@ -17,10 +18,6 @@ const STATUS_LABELS = {
   reserved: 'Reserved',
   pending: 'Pending approval',
   maintenance: 'Maintenance',
-}
-
-function Skeleton({ className = '' }) {
-  return <span aria-hidden="true" className={`staff-skeleton ${className}`} />
 }
 
 function Staff() {
@@ -225,9 +222,9 @@ function Staff() {
           <article className="staff-card staff-stat-card" key={label}>
             <span className="campus-tile-icon"><CampusIcon name={icon} /></span>
             <span className="staff-muted">{label}</span>
-            {value === undefined || value === null
+            {loading && !data
               ? <Skeleton className="staff-stat-skeleton" />
-              : <strong>{value}</strong>}
+              : <strong>{value ?? '—'}</strong>}
           </article>
         ))}
       </div>
@@ -244,9 +241,7 @@ function Staff() {
             </span>
           </div>
           {loading && !data ? (
-            <div className="staff-skeleton-list" aria-label="Loading requests">
-              <Skeleton /><Skeleton /><Skeleton />
-            </div>
+            <SkeletonRows label="Loading requests…" />
           ) : !data ? (
             <p className="staff-empty" role="status">Pending requests could not be loaded.</p>
           ) : pending.length === 0 ? (
@@ -314,9 +309,7 @@ function Staff() {
             </div>
           </div>
           {!data && loading ? (
-            <div className="staff-skeleton-list" aria-label="Loading reservations">
-              <Skeleton /><Skeleton /><Skeleton />
-            </div>
+            <SkeletonRows label="Loading reservations…" />
           ) : !data ? (
             <p className="staff-empty" role="status">Upcoming reservations could not be loaded.</p>
           ) : data?.upcoming.length ? (
@@ -347,8 +340,10 @@ function Staff() {
               <p>Reservation and class starts today</p>
             </div>
           </div>
-          {!data ? (
+          {!data && loading ? (
             <Skeleton className="staff-chart-skeleton" />
+          ) : !data ? (
+            <p className="staff-empty">Busiest hours could not be loaded.</p>
           ) : (
             <>
               <div className="staff-chart" aria-label="Hourly starts from 7 AM to 7 PM">
@@ -397,9 +392,18 @@ function Staff() {
               <p>{summary?.source === 'ai' ? 'AI-generated from lab metrics' : 'Operational snapshot'}</p>
             </div>
           </div>
-          <p className="staff-summary" role={summaryError ? 'alert' : undefined}>
-            {summaryError || summary?.text || 'Preparing a summary…'}
-          </p>
+          {summaryError || summary ? (
+            <p className="staff-summary" role={summaryError ? 'alert' : undefined}>
+              {summaryError || summary.text}
+            </p>
+          ) : (
+            <div className="skeleton-copy" role="status">
+              <span className="staff-visually-hidden">Preparing a summary…</span>
+              <Skeleton />
+              <Skeleton />
+              <Skeleton className="skeleton-detail" />
+            </div>
+          )}
         </section>
       </div>
 

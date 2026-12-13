@@ -63,17 +63,53 @@
   font-variant-numeric: tabular-nums;
 }
 
+.staff-reservations-heading:has(.staff-reservations-tools) { align-items: center; }
+.staff-card-heading .staff-reservations-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.staff-reservations-meta span {
+  padding-inline-start: 12px;
+  border-inline-start: 1px solid var(--border);
+}
+.page-content .staff-reservations-tools button {
+  min-height: 40px;
+  font-size: 14px;
+}
 .page-content .campus-table-scroll {
   border: 1px solid var(--border);
   border-radius: 12px;
 }
-.campus-table :is(th, td) { padding: 12px; }
-.campus-table th { font-size: 12px; font-weight: 700; }
-.campus-table td:first-child { font-weight: 700; }
-.campus-table td { max-width: 40ch; overflow-wrap: anywhere; }
+.campus-table { font-variant-numeric: tabular-nums; }
+.campus-table :is(th, td) { padding: 14px; vertical-align: middle; }
+.campus-table th { font-size: 13px; font-weight: 600; }
+.campus-table td { font-size: 15px; line-height: 1.45; overflow-wrap: anywhere; }
+.campus-table td:first-child strong { font: 700 16px/1.3 var(--display); }
+.campus-table time, .campus-table td:nth-child(4) { font-weight: 500; }
+.campus-table small { display: block; margin-top: 3px; font-size: 14px; }
+.campus-table .campus-status { font-size: 13px; font-weight: 600; }
+.campus-table .reservation-conflict { color: var(--warning); font-size: 13px; }
+.campus-table-actions .staff-button { min-height: 38px; font-size: 14px; }
+.campus-table-actions :is(.staff-decline-form, .staff-delete-confirm) {
+  min-width: 0;
+  text-align: left;
+}
+.campus-table-actions .staff-decline-form label { color: var(--text); }
+.campus-table-actions .staff-decline-form :is(label span, .staff-decline-form-footer > span) { color: var(--muted); }
 .campus-table tbody tr:focus-within { background: var(--ui-hover); }
 .campus-table-label { display: none; }
-.page-content .campus-table-actions { margin-top: 8px; }
+@container roomwatch (width > 980px) {
+  .campus-table-responsive { table-layout: fixed; }
+  .campus-table-responsive th:first-child { width: 18%; }
+  .campus-table-responsive th:nth-child(2) { width: 190px; }
+  .campus-table-responsive th:nth-child(4) { width: 96px; }
+  .campus-table-responsive th:nth-child(5) { width: 132px; }
+  .campus-table-responsive th:last-child { width: 196px; text-align: right; }
+  .campus-table-responsive :is(th, td):nth-child(4) { text-align: center; }
+}
 
 .page-content :is(.staff-stat-card, .staff-lab-card) {
   background: linear-gradient(145deg, var(--campus-inset), var(--card) 65%);
@@ -118,6 +154,9 @@
 
 @container roomwatch (max-width: 700px) {
   .page-content .staff-filter-list .staff-button { flex: 0 1 auto; padding-inline: 10px; }
+}
+@container roomwatch (max-width: 980px) {
+  .staff-reservations-tools { justify-content: flex-start; }
   .page-content .campus-table-scroll:has(.campus-table-responsive) {
     overflow: visible;
     border: 0;
@@ -135,7 +174,7 @@
   .campus-table-responsive tbody { display: grid; gap: 12px; }
   .campus-table-responsive tbody tr {
     display: grid;
-    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) auto;
     min-width: 0;
     border: 1px solid var(--border);
     border-radius: 12px;
@@ -148,16 +187,46 @@
     border: 0;
     white-space: normal;
   }
-  .campus-table-responsive :is(td:first-child, td:nth-child(3), td:last-child) { grid-column: 1 / -1; }
+  .campus-table-responsive :is(td:nth-child(3), td:last-child) { grid-column: 1 / -1; }
   .campus-table-responsive td:nth-child(4) { grid-column: 2; grid-row: 2; }
-  .campus-table-responsive td:first-child { font: 700 17px/1.3 var(--display); }
+  .campus-table-responsive td:nth-child(5) { grid-column: 2; grid-row: 1; align-self: center; }
+  .campus-table-time small { text-wrap: balance; }
+  .campus-table-responsive td:nth-child(4), .campus-table-responsive td:nth-child(5) { text-align: right; }
   .campus-table-responsive td:last-child { border-top: 1px solid var(--border); }
+  .campus-table-responsive td:last-child:has(.campus-table-actions:empty) { display: none; }
   .campus-table-label {
     display: block;
     margin-bottom: 3px;
     color: var(--muted);
     font: 600 12px/1.4 var(--body);
   }
+}
+
+@container roomwatch (640px < width <= 980px) {
+  .campus-table-responsive tbody tr { grid-template-columns: minmax(0, 1fr) 180px 190px; }
+  .campus-table-responsive td:nth-child(3) { grid-column: 1; }
+  .campus-table-responsive td:nth-child(4) { text-align: left; }
+  .campus-table-responsive td:nth-child(5) { grid-column: 3; }
+  .campus-table-responsive td:last-child { grid-column: 3; border: 0; align-self: end; }
+}
+
+@container roomwatch (max-width: 600px) {
+  .staff-reservations-tools {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .page-content .staff-reservations-tools .staff-button {
+    padding-inline: 4px;
+    font-size: 13px;
+  }
+}
+
+@container roomwatch (max-width: 379px) {
+  .staff-reservations-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .campus-table-responsive tbody tr { grid-template-columns: minmax(0, 1fr) 78px; }
+  .campus-table-responsive td:first-child { grid-column: 1 / -1; }
+  .campus-table-responsive td:nth-child(5) { grid-column: 1 / -1; grid-row: auto; text-align: left; }
+  .campus-table-actions > button { flex: 1; }
 }
 
 @container roomwatch (max-width: 560px) {

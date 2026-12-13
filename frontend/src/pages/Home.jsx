@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { fmtDate } from "../utils.js";
 import CampusIcon from "../components/CampusIcon.jsx";
+import { SkeletonRows } from "../components/Skeleton.jsx";
 
 const STATUS = {
   free: { label: "Free", className: "free" },
@@ -147,9 +148,7 @@ function Home({ onNavigate }) {
           )}
 
           {rooms === null && !error && (
-            <p className="home-live-state" role="status">
-              Loading lab availability...
-            </p>
+            <SkeletonRows label="Loading lab availability…" count={4} />
           )}
           {rooms?.length === 0 && !error && (
             <p className="home-live-state">No laboratory data available.</p>

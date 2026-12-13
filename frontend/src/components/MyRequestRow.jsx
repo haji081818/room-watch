@@ -1,11 +1,5 @@
-import { fmtDate, timeRange, cap } from '../utils.js'
-
-const STATUS_TONE = {
-  approved: 'free',
-  pending: 'pending',
-  declined: 'maintenance',
-  cancelled: 'closed',
-}
+import { fmtDate, timeRange } from '../utils.js'
+import ReservationStatus from './ReservationStatus.jsx'
 
 function MyRequestRow({ request, onViewDetails, onViewReason, onCancel, onDelete, onFindAnother }) {
   const { roomName, date, startTime, endTime, students, status, purpose } = request
@@ -42,7 +36,7 @@ function MyRequestRow({ request, onViewDetails, onViewReason, onCancel, onDelete
         </div>
         <div className="request-row-cell request-row-status">
           <span className="request-row-label">Status</span>
-          <span className={`campus-status status-${STATUS_TONE[status] ?? 'closed'}`}>{cap(status)}</span>
+          <ReservationStatus status={status} />
         </div>
       </div>
 

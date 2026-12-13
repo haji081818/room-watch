@@ -1,5 +1,6 @@
 ﻿import { useEffect, useState } from 'react'
 import NavBar from './components/NavBar.jsx'
+import { SkeletonRows } from './components/Skeleton.jsx'
 import Login from './pages/Login.jsx'
 import Home from './pages/Home.jsx'
 import FindLab from './pages/FindLab.jsx'
@@ -63,7 +64,6 @@ function App() {
     window.scrollTo(0, 0)
   }
   const isStaff = user?.role === 'staff'
-  const showFooter = user && (['home', 'find', 'requests'].includes(page) || (page === 'availability' && !isStaff))
   const mainLayout = user && page === 'find' ? 'page-content' : 'page-content campus-width'
 
   return (
@@ -71,7 +71,11 @@ function App() {
       <a className="campus-skip-link" href="#main">Skip to content</a>
       <NavBar tabs={user ? (isStaff ? STAFF_TABS : MEMBER_TABS) : []} page={page} onNavigate={navigate} user={user} onLogout={logout} />
       <main id="main" tabIndex={-1} className={`${mainLayout}${user ? '' : ' campus-entry'}`} key={page}>
-        {booting && <p className="campus-session-loading" role="status">Checking your session…</p>}
+        {booting && (
+          <div className="campus-panel campus-session-loading">
+            <SkeletonRows label="Checking your session…" count={2} />
+          </div>
+        )}
         {!booting && !user && <Login onLogin={setUser} />}
         {user && page === 'home' && <Home onNavigate={navigate} />}
         {user && page === 'find' && <FindLab onNavigate={navigate} />}
@@ -88,7 +92,7 @@ function App() {
         {isStaff && page === 'reservations' && <StaffReservations />}
         {isStaff && page === 'accounts' && <StaffAccounts user={user} />}
       </main>
-      {showFooter && <HomeFooter onNavigate={navigate} variant={page === 'home' ? 'home' : 'page'} />}
+      {user && <HomeFooter onNavigate={navigate} variant={page === 'home' ? 'home' : 'page'} />}
     </>
   )
 }

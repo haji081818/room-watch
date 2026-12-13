@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../api.js'
 import CampusIcon from '../components/CampusIcon.jsx'
+import { AvailabilitySkeleton } from '../components/Skeleton.jsx'
 import ReservationDrawer from '../components/ReservationDrawer.jsx'
 import { campusTime, fmtDate, mins, nextCampusSlot, time12, timeRange } from '../utils.js'
 
@@ -296,7 +297,7 @@ function Availability({ onNavigate }) {
           <button type="button" onClick={refresh} disabled={refreshing}>Try again</button>
         </div>
       )}
-      {!snapshot && !error && <p role="status">Loading availability…</p>}
+      {!snapshot && !error && <AvailabilitySkeleton />}
       {requestedRoom && (
         <div ref={confirmation} className="campus-panel finder-confirmation campus-actions" role="status" tabIndex={-1}>
           <CampusIcon name="check" />

@@ -1,7 +1,7 @@
 const PAGE_LINKS = [
-  { page: 'find', label: 'Find a room' },
+  { page: 'find', label: 'Find a lab' },
   { page: 'availability', label: 'Availability' },
-  { page: 'requests', label: 'My requests' },
+  { page: 'requests', label: 'My reservations' },
 ]
 
 function HomeFooter({ onNavigate, variant = 'home' }) {

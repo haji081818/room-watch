@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api.js'
+import { SkeletonRows } from '../components/Skeleton.jsx'
 
 const REFRESH_INTERVAL = 30000
 const ROLE_FILTERS = [
@@ -250,11 +251,7 @@ function StaffAccounts({ user }) {
         </div>
 
         {loading && !hasLoaded ? (
-          <div className="staff-skeleton-list" aria-label="Loading accounts">
-            <span className="staff-skeleton" />
-            <span className="staff-skeleton" />
-            <span className="staff-skeleton" />
-          </div>
+          <SkeletonRows label="Loading accounts…" />
         ) : !hasLoaded ? (
           <p className="staff-empty" role="status">Accounts could not be loaded.</p>
         ) : visibleAccounts.length ? (

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import MyRequestRow from '../components/MyRequestRow.jsx'
+import { Skeleton, SkeletonRows } from '../components/Skeleton.jsx'
 import { api } from '../api.js'
 import { cap, fmtDate, timeRange } from '../utils.js'
 
@@ -357,7 +358,13 @@ function MyRequests({ onNavigate, initialStatus }) {
         )}
 
         {items === null && loading ? (
-          <p className="requests-loading" role="status">Loading your requests...</p>
+          <div className="request-list-section">
+            <div className="request-tabs" aria-hidden="true">
+              {TABS.map(({ key }) => <Skeleton key={key} className="skeleton-tab" />)}
+            </div>
+            <Skeleton className="skeleton-control" />
+            <SkeletonRows label="Loading your requests…" count={4} />
+          </div>
         ) : items !== null && (
           <>
             <section className="request-list-section" aria-labelledby="requests-list-title">

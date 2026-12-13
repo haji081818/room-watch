@@ -211,7 +211,7 @@
 }
 @media (max-width: 430px) {
   .availability-card-heading { grid-template-columns: auto minmax(0, 1fr); }
-  .availability-card-heading .campus-status { grid-column: 2; justify-self: start; }
+  .availability-card-heading :is(.campus-status, .skeleton-badge) { grid-column: 2; justify-self: start; }
 }
 @media (prefers-reduced-motion: reduce) {
   .availability-card { transition: none; }

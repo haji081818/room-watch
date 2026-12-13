@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../api.js'
 import CampusIcon from '../components/CampusIcon.jsx'
+import { Skeleton, SkeletonRows } from '../components/Skeleton.jsx'
 import { timeRange } from '../utils.js'
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
@@ -274,7 +275,10 @@ function Schedules() {
           <h2 id="schedule-room-title">Choose a lab</h2>
         </div>
         {roomsLoading ? (
-          <p className="schedule-loading" role="status">Loading labs…</p>
+          <div className="room-tabs" role="status">
+            <span className="staff-visually-hidden">Loading labs…</span>
+            {Array.from({ length: 4 }, (_, index) => <Skeleton key={index} className="skeleton-control" />)}
+          </div>
         ) : rooms.length ? (
           <div className="room-tabs" role="group" aria-label="Labs">
             {rooms.map((r) => (
@@ -511,7 +515,9 @@ function Schedules() {
           )}
 
           {scheduleLoading ? (
-            <p className="schedule-loading" role="status">Loading weekly schedule…</p>
+            <div className="campus-panel campus-padding">
+              <SkeletonRows label="Loading weekly schedule…" />
+            </div>
           ) : visibleDays.length ? (
             <div className="schedule-days">
               {visibleDays.map(({ day, name, classes }) => (

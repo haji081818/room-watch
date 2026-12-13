@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api.js'
+import { SkeletonRows } from './Skeleton.jsx'
 import { fmtDate, timeRange } from '../utils.js'
 
 const POLL_INTERVAL = 30000
@@ -188,7 +189,7 @@ function NotificationBell({ user, onNavigate }) {
             </button>
           </div>
           {error && <p className="notif-empty" role="status">Couldn’t refresh notifications.</p>}
-          {loading && <p className="notif-empty" role="status">Loading notifications…</p>}
+          {loading && <SkeletonRows label="Loading notifications…" count={2} />}
           {!loading && !error && shown.length === 0 && (
             <p className="notif-empty">
               {user.role === 'staff'

@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../api.js'
 import StaffDeclineForm from '../components/StaffDeclineForm.jsx'
-import { fmtDate, timeRange } from '../utils.js'
+import ReservationStatus from '../components/ReservationStatus.jsx'
+import { SkeletonRows } from '../components/Skeleton.jsx'
+import { cap, fmtDate, timeRange } from '../utils.js'
 
 const FILTERS = ['all', 'pending', 'approved', 'declined', 'cancelled']
 
@@ -188,33 +190,29 @@ function StaffReservations() {
       <section className="staff-card" aria-labelledby="reservations-heading">
         <div className="staff-card-heading staff-reservations-heading">
           <div>
-            <h2 id="reservations-heading">All reservation requests</h2>
-            <p>
-              {hasLoaded ? `${reservations.length} total` : loading ? "Loading…" : "Unavailable"}
+            <h2 id="reservations-heading">Reservation requests</h2>
+            <p className="staff-reservations-meta">
+              {hasLoaded ? `Showing ${visibleReservations.length} of ${reservations.length}` : loading ? 'Loading…' : 'Unavailable'}
+              {lastUpdated && (
+                <span>Updated at {lastUpdated.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span>
+              )}
             </p>
-            {lastUpdated && (
-              <p className="staff-updated">
-                Updated {lastUpdated.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
-              </p>
-            )}
           </div>
-          <div className="staff-reservations-tools">
-            <div className="staff-filter-list" role="group" aria-label="Filter reservations">
-              {FILTERS.map((status) => (
-                <button
-                  type="button"
-                  key={status}
-                  className={`staff-button${filter === status ? ' staff-button-primary' : ' staff-button-secondary'}`}
-                  aria-pressed={filter === status}
-                  onClick={() => {
-                    setConfirmDeleteId(null)
-                    setFilter(status)
-                  }}
-                >
-                  {status === 'all' ? 'All' : `${status[0].toUpperCase()}${status.slice(1)}`}
-                </button>
-              ))}
-            </div>
+          <div className="staff-reservations-tools staff-filter-list" role="group" aria-label="Filter or refresh reservations">
+            {FILTERS.map((status) => (
+              <button
+                type="button"
+                key={status}
+                className={`staff-button${filter === status ? ' staff-button-primary' : ' staff-button-secondary'}`}
+                aria-pressed={filter === status}
+                onClick={() => {
+                  setConfirmDeleteId(null)
+                  setFilter(status)
+                }}
+              >
+                {cap(status)}
+              </button>
+            ))}
             <button
               type="button"
               className="staff-button staff-button-secondary"
@@ -227,11 +225,7 @@ function StaffReservations() {
         </div>
 
         {loading && !hasLoaded ? (
-          <div className="staff-skeleton-list" aria-label="Loading reservations">
-            <span className="staff-skeleton" />
-            <span className="staff-skeleton" />
-            <span className="staff-skeleton" />
-          </div>
+          <SkeletonRows label="Loading reservations…" />
         ) : !hasLoaded ? (
           <p className="staff-empty" role="status">Reservations could not be loaded.</p>
         ) : visibleReservations.length ? (
@@ -239,36 +233,41 @@ function StaffReservations() {
             <table className="campus-table campus-table-responsive" role="table">
               <thead role="rowgroup">
                 <tr role="row">
-                  <th scope="col" role="columnheader">Room</th>
-                  <th scope="col" role="columnheader">When</th>
+                  <th scope="col" role="columnheader">Lab and requester</th>
+                  <th scope="col" role="columnheader">Date and time</th>
                   <th scope="col" role="columnheader">Purpose</th>
-                  <th scope="col" role="columnheader">Group</th>
+                  <th scope="col" role="columnheader">Students</th>
                   <th scope="col" role="columnheader">Status</th>
+                  <th scope="col" role="columnheader">Actions</th>
                 </tr>
               </thead>
               <tbody role="rowgroup">
                 {visibleReservations.map((reservation) => (
                   <tr key={reservation.id} role="row">
-                    <td role="cell">{reservation.roomName}<br /><small>{reservation.userName}</small></td>
-                    <td role="cell" className="campus-mono campus-table-time">
-                      <span className="campus-table-label" aria-hidden="true">When</span>
-                      {fmtDate(reservation.date)}<br />{timeRange(reservation.startTime, reservation.endTime)}
-                    </td>
-                    <td role="cell"><span className="campus-table-label" aria-hidden="true">Purpose</span>{reservation.purpose || 'Purpose not provided.'}</td>
-                    <td role="cell" className="campus-mono"><span className="campus-table-label" aria-hidden="true">Group</span>{reservation.students}</td>
                     <td role="cell">
-                      <span className={`staff-chip staff-chip-${reservation.status}`}>
-                        {reservation.status[0].toUpperCase()}{reservation.status.slice(1)}
-                      </span>
+                      <strong>{reservation.roomName}</strong>
+                      <small>{reservation.userName}</small>
+                    </td>
+                    <td role="cell" className="campus-table-time">
+                      <span className="campus-table-label" aria-hidden="true">Date and time</span>
+                      <time dateTime={reservation.date}>{fmtDate(reservation.date)}</time>
+                      <small>{timeRange(reservation.startTime, reservation.endTime)}</small>
+                    </td>
+                    <td role="cell"><span className="campus-table-label" aria-hidden="true">Purpose</span>{reservation.purpose || 'Not provided'}</td>
+                    <td role="cell"><span className="campus-table-label" aria-hidden="true">Students</span>{reservation.students}</td>
+                    <td role="cell">
+                      <ReservationStatus status={reservation.status} />
                       {reservation.status === 'pending' && clashes.has(reservation.id) && (
-                        <> <span className="staff-chip staff-chip-clash">Schedule conflict</span></>
+                        <small className="reservation-conflict">Schedule conflict</small>
                       )}
+                    </td>
+                    <td role="cell">
                       <div className="campus-actions campus-table-actions">
                         {confirmDeleteId === reservation.id && ['declined', 'cancelled'].includes(reservation.status) ? (
                           <div className="staff-delete-confirm" role="group" aria-label="Confirm reservation deletion">
                             <p>
                               Permanently delete {reservation.roomName} for {reservation.userName}?
-                              An approved booking will release its time slot.
+                              This cannot be undone.
                             </p>
                             <div className="staff-delete-confirm-actions">
                               <button

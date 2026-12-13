@@ -162,7 +162,8 @@
 
 @container roomwatch (max-width: 560px) {
   .campus-header .campus-navigation > button { font-size: 13px; }
-  .campus-header .campus-session > time { gap: 5px; font-size: 11px; }
+  .campus-header .campus-session > time { gap: 5px; }
+  .campus-header .campus-session > time > span { font-size: 11px; }
   .campus-header .campus-account { font-size: 12px; }
 }
 

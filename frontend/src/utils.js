@@ -1,5 +1,5 @@
 // Accepts minutes since midnight (420) or a time string ("07:00" / "07:00:00")
-const mins = (t) => (typeof t === 'number' ? t : Number(String(t).split(':')[0]) * 60 + Number(String(t).split(':')[1]))
+export const mins = (t) => (typeof t === 'number' ? t : Number(String(t).split(':')[0]) * 60 + Number(String(t).split(':')[1]))
 
 export function time12(t, meridiem = true) {
   const m = mins(t)

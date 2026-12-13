@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import { api } from '../api.js'
 import CampusIcon from '../components/CampusIcon.jsx'
 import ReservationDrawer from '../components/ReservationDrawer.jsx'
-import { campusTime, fmtDate, nextCampusSlot, time12, timeRange } from '../utils.js'
+import { campusTime, fmtDate, mins, nextCampusSlot, time12, timeRange } from '../utils.js'
 
 const OPEN = 7 * 60
 const CLOSE = 19 * 60
+const HOURS = Array.from({ length: (CLOSE - OPEN) / 60 + 1 }, (_, index) => OPEN + index * 60)
 const position = (minutes) => 100 * (minutes - OPEN) / (CLOSE - OPEN)
 const STATUS = {
   free: 'Available',
@@ -50,8 +51,96 @@ function roomStatus(room, blocks, now) {
   }
 }
 
-function AvailabilityCard({ room, blocks, state, details, when, now, date, onReserve }) {
+function AvailabilityTimeline({ roomName, timeline, cancellations, now }) {
+  const trackRef = useRef(null)
+  const [active, setActive] = useState(null)
+  const segments = [...timeline, ...cancellations]
+  const selected = active && segments.find(({ key }) => key === active.key)
+
+  useEffect(() => {
+    if (!selected) return undefined
+    const dismiss = (event) => {
+      if (event.key === 'Escape' || (event.type === 'pointerdown' && !trackRef.current?.contains(event.target))) {
+        setActive(null)
+      }
+    }
+    document.addEventListener('keydown', dismiss)
+    document.addEventListener('pointerdown', dismiss)
+    return () => {
+      document.removeEventListener('keydown', dismiss)
+      document.removeEventListener('pointerdown', dismiss)
+    }
+  }, [selected])
+
+  const label = (state) => {
+    if (state === 'inuse') return 'In use (class)'
+    if (state === 'cancelled') return 'Cancelled'
+    return STATUS[state]
+  }
+  const renderSegment = ({ key, state, start, end }) => (
+    <button
+      key={key}
+      className={`campus-timeline-block ${state}`}
+      type="button"
+      aria-label={`${state === 'cancelled' ? 'Your cancelled request' : label(state)}, ${timeRange(start, end)}`}
+      data-active={selected?.key === key ? 'true' : undefined}
+      style={{ left: `${position(start)}%`, width: `${position(end) - position(start)}%` }}
+      onPointerEnter={(event) => {
+        if (event.pointerType !== 'touch') setActive({ key, mode: 'hover' })
+      }}
+      onFocus={(event) => {
+        if (event.currentTarget.matches(':focus-visible')) setActive({ key, mode: 'focus' })
+      }}
+      onClick={() => setActive((current) => {
+        if (current?.key === key && current.mode === 'hover') return current
+        if (current?.key === key && current.mode === 'press') return null
+        return { key, mode: 'press' }
+      })}
+    />
+  )
+
+  return (
+    <div
+      className="availability-timeline"
+      role="group"
+      aria-label={`Today's timeline for ${roomName}`}
+      ref={trackRef}
+      onPointerLeave={() => setActive((current) => current?.mode === 'hover' ? null : current)}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) {
+          setActive((current) => current?.mode === 'hover' ? current : null)
+        }
+      }}
+    >
+      <div className="campus-timeline">
+        {timeline.map(renderSegment)}
+        {now !== null && now >= OPEN && now < CLOSE && (
+          <span className="campus-timeline-now" aria-hidden="true" style={{ left: `${position(now)}%` }} />
+        )}
+      </div>
+      {cancellations.length > 0 && <div className="availability-cancellations">{cancellations.map(renderSegment)}</div>}
+      {selected && (
+        <div
+          className={`availability-tooltip availability-tooltip-${selected.state}`}
+          aria-hidden="true"
+          style={{ '--slot-center': `${position((selected.start + selected.end) / 2)}cqw` }}
+        >
+          <div className="availability-tooltip-content">
+            <strong>{label(selected.state)}</strong>
+            <span>{timeRange(selected.start, selected.end)}</span>
+            {selected.state === 'cancelled' && <span>Your request</span>}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function AvailabilityCard({ room, blocks, cancellations, state, details, when, now, date, onReserve }) {
   const upcoming = room.nextUpcomingReservation
+  const timeline = (room.timeline.length ? room.timeline : [{ state: 'free', start: OPEN, end: CLOSE }])
+    .map((segment, index) => ({ ...segment, key: `${segment.state}-${segment.start}-${segment.end}-${index}` }))
+
   return (
     <article className="campus-panel availability-card">
       <div className="availability-card-heading">
@@ -69,19 +158,19 @@ function AvailabilityCard({ room, blocks, state, details, when, now, date, onRes
       {state !== 'maintenance' && (
         <>
           <div className="availability-schedule">
-            <div className="campus-timeline" aria-hidden="true">
-              {blocks.map((block, index) => (
-                <span
-                  key={`${block.state}-${block.start}-${block.end}-${index}`}
-                  className={`campus-timeline-block ${block.state}`}
-                  style={{ left: `${position(block.start)}%`, width: `${position(block.end) - position(block.start)}%` }}
-                />
+            <AvailabilityTimeline roomName={room.name} timeline={timeline} cancellations={cancellations} now={now} />
+            <div className="availability-hours" aria-hidden="true">
+              {HOURS.map((minutes) => (
+                <span className="availability-hour" key={minutes} style={{ left: `${position(minutes)}%` }}>
+                  <span className="availability-hour-label">
+                    {(minutes / 60) % 12 || 12}
+                    {(minutes === OPEN || minutes === CLOSE) && (
+                      <span className="availability-hour-period">{minutes < 12 * 60 ? 'AM' : 'PM'}</span>
+                    )}
+                  </span>
+                </span>
               ))}
-              {now !== null && now >= OPEN && now < CLOSE && (
-                <span className="campus-timeline-now" style={{ left: `${position(now)}%` }} />
-              )}
             </div>
-            <div className="availability-hours" aria-hidden="true"><span>7 AM</span><span>1 PM</span><span>7 PM</span></div>
             <details>
               <summary>Today’s schedule</summary>
               {blocks.length ? (
@@ -113,6 +202,7 @@ function AvailabilityCard({ room, blocks, state, details, when, now, date, onRes
 
 function Availability({ onNavigate }) {
   const [snapshot, setSnapshot] = useState(null)
+  const [cancelledRequests, setCancelledRequests] = useState([])
   const [error, setError] = useState('')
   const [revision, setRevision] = useState(0)
   const [refreshing, setRefreshing] = useState(false)
@@ -131,9 +221,23 @@ function Availability({ onNavigate }) {
   useEffect(() => {
     let active = true
     let pending = false
+    let historyPending = false
+    const loadHistory = async () => {
+      if (historyPending) return
+      historyPending = true
+      try {
+        const { reservations } = await api('/reservations/mine')
+        if (active) setCancelledRequests((reservations ?? []).filter(({ status }) => status === 'cancelled'))
+      } catch {
+        // The live schedule can still be used when request history is unavailable.
+      } finally {
+        historyPending = false
+      }
+    }
     const load = async () => {
       if (pending) return
       pending = true
+      void loadHistory()
       try {
         const data = await api('/availability')
         if (active) {
@@ -154,6 +258,16 @@ function Availability({ onNavigate }) {
 
   const rooms = snapshot?.rooms ?? []
   const clock = snapshot?.clock
+  const cancellationsByRoom = new Map()
+  for (const request of cancelledRequests) {
+    if (request.date !== snapshot?.date) continue
+    const start = Math.max(OPEN, mins(request.startTime))
+    const end = Math.min(CLOSE, mins(request.endTime))
+    if (!(start < end)) continue
+    const roomCancellations = cancellationsByRoom.get(request.roomName) ?? []
+    roomCancellations.push({ key: `cancelled-${request.id}`, state: 'cancelled', start, end })
+    cancellationsByRoom.set(request.roomName, roomCancellations)
+  }
   const rows = rooms.map((room) => {
     const blocks = room.timeline.filter((block) => block.state !== 'free')
     return { room, blocks, ...roomStatus(room, blocks, clock.minutes) }
@@ -235,6 +349,7 @@ function Availability({ onNavigate }) {
                 <AvailabilityCard
                   key={row.room.id}
                   {...row}
+                  cancellations={cancellationsByRoom.get(row.room.name) ?? []}
                   date={snapshot.date}
                   now={clock.date === snapshot.date ? clock.minutes : null}
                   onReserve={() => {

@@ -50,9 +50,14 @@
 .campus-brand strong { display: block; font: 700 22px/1.12 var(--display); letter-spacing: -.045em; }
 .campus-brand small { display: block; margin-block-start: 3px; font-size: 12px; }
 .campus-session > time {
+  color: var(--text);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.campus-session > time > span {
   color: var(--muted);
   font-size: 12px;
-  white-space: nowrap;
 }
 
 .campus-account {

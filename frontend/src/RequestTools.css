@@ -1,0 +1,90 @@
+.campus-session-controls {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+.campus-header .notif-bell {
+  position: relative;
+  display: grid;
+  width: 42px;
+  min-height: 40px;
+  place-items: center;
+  padding: 0;
+  border-radius: 8px;
+}
+.notif-bell svg { width: 20px; height: 20px; }
+.campus-header .notif-bell.has-unread { color: var(--accent-text); }
+.notif-count {
+  position: absolute;
+  inset: -5px -5px auto auto;
+  display: grid;
+  min-width: 17px;
+  min-height: 17px;
+  place-items: center;
+  padding-inline: 3px;
+  border: 1px solid var(--card);
+  border-radius: 99px;
+  background: var(--campus-gold);
+  color: var(--campus-gold-ink);
+  font-size: 10px;
+  font-weight: 700;
+}
+.notif-panel {
+  position: absolute;
+  z-index: 9;
+  inset: calc(100% + 9px) 0 auto auto;
+  width: min(360px, calc(100cqw - 32px));
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--text);
+  box-shadow: 0 18px 40px rgb(0 0 0 / 35%);
+}
+.notif-panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 10px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border);
+}
+.notif-panel-head h2 { margin: 0; font: 700 18px/1.2 var(--display); }
+.campus-header .notif-panel-head button { color: var(--accent-text); font-size: 12px; }
+.campus-header .notif-panel-head button:disabled { opacity: .5; cursor: default; }
+.notif-empty { margin: 0; padding: 14px; color: var(--muted); }
+.notif-list {
+  max-height: min(50svh, 340px);
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+.notif-list li + li { border-top: 1px solid var(--border); }
+.campus-header .notif-item {
+  display: flex;
+  align-items: start;
+  gap: 9px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 0;
+  border-radius: 0;
+  text-align: left;
+}
+.campus-header .notif-item:is(:hover, :focus-visible) { background: var(--bg); }
+.campus-header .notif-item:focus-visible { outline: 2px solid var(--accent-text); outline-offset: -3px; }
+.notif-dot { width: 7px; height: 7px; flex: none; margin-top: 6px; border-radius: 50%; }
+.notif-item.is-unread .notif-dot { background: var(--accent-text); }
+.notif-text { display: grid; min-width: 0; gap: 3px; overflow-wrap: anywhere; }
+.notif-text > span { color: var(--muted); font-size: 12px; }
+
+@media (pointer: coarse) {
+  .campus-header .notif-bell { min-height: 44px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .notif-panel { animation: tab-page-enter 160ms ease-out; }
+}

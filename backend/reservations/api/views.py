@@ -1,7 +1,6 @@
 import json
 import re
 import time
-import urllib.request
 
 from django.conf import settings
 from django.contrib.auth.hashers import check_password, make_password
@@ -78,7 +77,6 @@ def call_ai(messages, temperature=0.3, timeout=15):
         raise RuntimeError('AI returned an empty response.')
 
     return content.strip()
-
 
 
 def capitalize_purpose(text):
@@ -294,7 +292,6 @@ class RecommendationsView(APIView):
             'rooms': ranked_options,
             'source': source,
         })
-
 
 
 RESERVATION_INPUT_ERROR = (
@@ -653,7 +650,44 @@ class RoomMaintenanceView(APIView):
         return Response({'ok': True})
 
 
-_insight_cache = {'expires_at': 0.0, 'text': ''}
+_insight_cache = {'expires_at': 0.0, 'text': '', 'source': 'fallback'}
+
+
+def _build_fallback_insight(overview):
+    """Build a factual operational summary from live lab metrics when offline or unconfigured."""
+    stats = overview['stats']
+    busiest = overview['busiestHours']
+    peak = max(busiest, key=lambda item: item['value'], default=None)
+
+    open_labs = stats['openLabs']
+    busy_now = stats['busyNow']
+    utilization = stats['utilizationToday']
+    pending = stats['pending']
+    approved_today = stats['approvedToday']
+
+    if open_labs == 0:
+        return (
+            'All computer laboratories are currently under maintenance. '
+            f'{pending} reservation request(s) remain pending review.'
+        )
+
+    parts = [
+        f'{busy_now} of {open_labs} open lab(s) are currently occupied '
+        f'({utilization}% daily utilization).'
+    ]
+    if peak and peak['value'] > 0:
+        hour = peak['hour']
+        label = f'{hour % 12 or 12}:00 {"AM" if hour < 12 else "PM"}'
+        parts.append(f'Peak activity starts around {label} ({peak["value"]} session(s)).')
+    if pending > 0:
+        parts.append(
+            f'{pending} pending request(s) await staff review ({approved_today} approved today).'
+        )
+    else:
+        parts.append(
+            f'Approval queue is clear with 0 pending requests ({approved_today} approved today).'
+        )
+    return ' '.join(parts)
 
 
 class AiInsightsView(APIView):
@@ -661,84 +695,43 @@ class AiInsightsView(APIView):
 
     def get(self, request):
         if _insight_cache['expires_at'] > time.time():
-            return Response({'text': _insight_cache['text']})
-
-        if not settings.AI_API_URL or not settings.AI_MODEL:
-            raise ApiError(
-                status.HTTP_503_SERVICE_UNAVAILABLE,
-                'AI insights are temporarily unavailable.',
-            )
+            return Response({
+                'text': _insight_cache['text'],
+                'source': _insight_cache['source'],
+            })
 
         overview = services.staff_overview()
         metrics = {
             **overview['stats'],
             'busiestHours': overview['busiestHours'],
         }
-        headers = {'Content-Type': 'application/json'}
-        if settings.AI_API_KEY:
-            headers['Authorization'] = f'Bearer {settings.AI_API_KEY}'
-        payload = json.dumps({
-            'model': settings.AI_MODEL,
-            'messages': [
-                {
-                    'role': 'system',
-                    'content': (
-                        'Write one concise, factual operations insight from '
-                        'the supplied aggregate lab metrics. Do not infer '
-                        'causes or mention people.'
-                    ),
-                },
-                {'role': 'user', 'content': json.dumps(metrics)},
-            ],
-            'temperature': 0.3,
-        }).encode('utf-8')
 
         try:
-            api_request = urllib.request.Request(
-                settings.AI_API_URL,
-                data=payload,
-                headers=headers,
-                method='POST',
+            text = call_ai(
+                [
+                    {
+                        'role': 'system',
+                        'content': (
+                            'Write one concise, factual operations insight from '
+                            'the supplied aggregate lab metrics. Do not infer '
+                            'causes or mention people.'
+                        ),
+                    },
+                    {'role': 'user', 'content': json.dumps(metrics)},
+                ],
+                temperature=0.3,
+                timeout=10,
             )
-            with urllib.request.urlopen(api_request, timeout=10) as response:
-                result = json.loads(response.read().decode('utf-8'))
+            _insight_cache['expires_at'] = time.time() + 300
+            _insight_cache['text'] = text
+            _insight_cache['source'] = 'ai'
+            return Response({'text': text, 'source': 'ai'})
         except Exception:
-            raise ApiError(
-                status.HTTP_503_SERVICE_UNAVAILABLE,
-                'AI insights are temporarily unavailable.',
-            )
-
-        try:
-            text = result['choices'][0]['message']['content']
-        except (KeyError, IndexError, TypeError):
-            text = None
-        if not isinstance(text, str) or not text.strip():
-            raise ApiError(
-                status.HTTP_503_SERVICE_UNAVAILABLE,
-                'AI insights are temporarily unavailable.',
-            )
-
-        
-        try:
-            text = call_ai([
-                {
-                    'role': 'system',
-                    'content': (
-                        'Write one concise, factual operations insight from '
-                        'the supplied aggregate lab metrics. Do not infer '
-                        'causes or mention people.'
-                    ),
-                },
-                {'role': 'user', 'content': json.dumps(metrics)},
-            ])
-        except Exception:
-            raise ApiError(
-                status.HTTP_503_SERVICE_UNAVAILABLE,
-                'AI insights are temporarily unavailable.',
-            )
-
-        _insight_cache['text'] = text.strip()
-        return Response({'text': _insight_cache['text']})
+            fallback_text = _build_fallback_insight(overview)
+            _insight_cache['expires_at'] = time.time() + 60
+            _insight_cache['text'] = fallback_text
+            _insight_cache['source'] = 'fallback'
+            return Response({'text': fallback_text, 'source': 'fallback'})
 
 
 SCHEDULE_INPUT_ERROR = (

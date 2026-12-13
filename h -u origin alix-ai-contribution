@@ -1,0 +1,8 @@
+[33m9ce8095[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32malix-ai-contribution[m[33m, [m[1;32mside-branch[m[33m)[m Merge branch 'side-branch' of https://github.com/haji081818/room-watch into side-branch
+[33mdf4194d[m feat: integrate AI-powered room recommendations and polished the UI
+[33m41bc840[m[33m ([m[1;31morigin/side-branch[m[33m)[m feat: integrate AI-powered room recommendations and polished the UI
+[33m02cb035[m chore: update Groq AI environment example
+[33m9a7a46c[m feat: transfer main UI and AI configuration changes
+[33m3c3f217[m Revert frontend2 redesign and restore previous UI
+[33med26e6c[m Merge redesigned frontend
+[33mc9d2190[m[33m ([m[1;31morigin/frontend2[m[33m)[m Redesign RoomWatch frontend

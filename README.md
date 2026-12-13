@@ -202,7 +202,7 @@ Each group member contributes to the RoomWatch project through development, data
 | --------------------- | -------------------------------------- | ------------- |
 | Jahred Inguito        | Project setup and README documentation | Completed     |
 | Xyril Xian Ogario     | UI/UX and Frontend Setup               | Completed     |
-| Lester Batucan        | UI and Frontend Design                 | Processing    |
+| Lester Batucan        | UI and Frontend Design                 | Completed     |
 | Edgil Manjac          | To be updated                          | Pending       |
 | Kent Ivan Lubas       | Database Tables Setup                  | Completed     |
 | Alix Supangan         | To be updated                          | Pending       |

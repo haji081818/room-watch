@@ -1,7 +1,10 @@
 ﻿import { useEffect, useState } from 'react'
 import NavBar from './components/NavBar.jsx'
 import Login from './pages/Login.jsx'
+import Home from './pages/Home.jsx'
 import FindLab from './pages/FindLab.jsx'
+import Availability from './pages/Availability.jsx'
+import HomeFooter from './components/HomeFooter.jsx'
 import MyRequests from './pages/MyRequests.jsx'
 import Staff from './pages/Staff.jsx'
 import StaffReservations from './pages/StaffReservations.jsx'
@@ -11,8 +14,10 @@ import { api, getToken, clearToken } from './api.js'
 import './App.css'
 import './Campus.css'
 import './Schedules.css'
+import './Availability.css'
+import './Interactions.css'
 
-const MEMBER_TABS = [['find', 'Find a lab'], ['requests', 'My reservations']]
+const MEMBER_TABS = [['home', 'Home'], ['find', 'Find a lab'], ['availability', 'Availability'], ['requests', 'My reservations']]
 const STAFF_TABS = [
   ...MEMBER_TABS,
   ['reservations', 'Approvals'],
@@ -24,7 +29,7 @@ const STAFF_TABS = [
 function App() {
   const [user, setUser] = useState(null)
   const [booting, setBooting] = useState(Boolean(getToken()))
-  const [page, setPage] = useState('find')
+  const [page, setPage] = useState('home')
 
   useEffect(() => {
     if (!getToken()) return
@@ -37,7 +42,7 @@ function App() {
   }, [])
 
   useEffect(() => {
-    const logout = () => { setUser(null); setPage('find') }
+    const logout = () => { setUser(null); setPage('home') }
     window.addEventListener('rw-logout', logout)
     return () => window.removeEventListener('rw-logout', logout)
   }, [])
@@ -45,7 +50,7 @@ function App() {
   const logout = () => {
     clearToken()
     setUser(null)
-    setPage('find')
+    setPage('home')
   }
 
   const navigate = (nextPage) => {
@@ -53,6 +58,7 @@ function App() {
     window.scrollTo(0, 0)
   }
   const isStaff = user?.role === 'staff'
+  const showFooter = user && (['home', 'find', 'requests'].includes(page) || (page === 'availability' && !isStaff))
   const mainLayout = user && page === 'find' ? '' : ' campus-width'
 
   return (
@@ -62,13 +68,16 @@ function App() {
       <main id="main" tabIndex={-1} className={`page-content${mainLayout}${user ? '' : ' campus-entry'}`} key={page}>
         {booting && <p className="campus-session-loading" role="status">Checking your session…</p>}
         {!booting && !user && <Login onLogin={setUser} />}
+        {user && page === 'home' && <Home onNavigate={navigate} />}
         {user && page === 'find' && <FindLab onNavigate={navigate} />}
+        {user && page === 'availability' && <Availability onNavigate={navigate} />}
         {user && page === 'requests' && <MyRequests onNavigate={navigate} />}
         {isStaff && page === 'schedules' && <Schedules />}
         {isStaff && page === 'staff' && <Staff />}
         {isStaff && page === 'reservations' && <StaffReservations />}
         {isStaff && page === 'accounts' && <StaffAccounts user={user} />}
       </main>
+      {showFooter && <HomeFooter onNavigate={navigate} variant={page === 'home' ? 'home' : 'page'} />}
     </>
   )
 }

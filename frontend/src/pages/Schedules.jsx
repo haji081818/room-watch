@@ -493,6 +493,7 @@ function Schedules() {
                     className="btn btn-primary"
                     type="submit"
                     disabled={saving || deleting}
+                    aria-busy={saving || undefined}
                   >
                     {saving ? 'Saving…' : editing ? 'Save changes' : 'Add to schedule'}
                   </button>

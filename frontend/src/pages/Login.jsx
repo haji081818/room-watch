@@ -37,7 +37,7 @@ function Login({ onLogin }) {
             <label>Campus email<input name="email" type="email" autoComplete="username" required /></label>
             <label>Password<input name="password" type="password" autoComplete="current-password" required /></label>
             {error && <p className="campus-error" role="alert">{error}</p>}
-            <button className="campus-primary" type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
+            <button className="campus-primary" type="submit" disabled={busy} aria-busy={busy || undefined}>{busy ? 'Signing in…' : 'Sign in'}</button>
           </form>
           <p className="campus-login-help">Need help signing in? Contact COT staff.</p>
         </div>

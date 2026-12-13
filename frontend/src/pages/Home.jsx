@@ -15,7 +15,7 @@ const DESTINATIONS = [
   {
     key: "find",
     icon: "search",
-    title: "Find a room",
+    title: "Find a lab",
     description:
       "Enter your schedule and class size. Get the free labs ranked by best fit.",
   },
@@ -29,7 +29,7 @@ const DESTINATIONS = [
   {
     key: "requests",
     icon: "calendar",
-    title: "My requests",
+    title: "My reservations",
     description:
       "Track your reservation requests. Pending, approved or declined.",
   },
@@ -83,13 +83,13 @@ function Home({ onNavigate }) {
   const currentTime = now.toLocaleTimeString("en-US", {
     hour: "numeric",
     minute: "2-digit",
+    timeZone: "Asia/Manila",
   });
 
   return (
     <section className="home-page">
       <section className="home-hero" aria-labelledby="home-title">
         <div className="home-intro">
-          <p className="home-eyebrow">College of Technology</p>
           <h1 id="home-title">Find a lab for your class.</h1>
           <p className="home-description">
             Check which labs are free, get the best fit for your class size and
@@ -97,11 +97,11 @@ function Home({ onNavigate }) {
           </p>
           <div className="home-hero-actions">
             <button
-              className="home-button home-button-primary"
+              className="home-button campus-primary"
               type="button"
               onClick={() => onNavigate("find")}
             >
-              Find a room <CampusIcon name="arrow" />
+              Find a lab <CampusIcon name="arrow" />
             </button>
             <button
               className="home-button home-button-secondary"
@@ -117,10 +117,9 @@ function Home({ onNavigate }) {
           <div className="home-live-heading">
             <div>
               <h2 id="home-live-title"><CampusIcon name="pulse" /> Labs right now</h2>
-              <p>Current availability</p>
             </div>
             <div className="home-clock-group">
-              <span>Current time</span>
+              <span>Philippine time</span>
               <time className="home-clock" dateTime={now.toISOString()}>
                 {currentTime}
               </time>
@@ -238,9 +237,8 @@ function Home({ onNavigate }) {
       </section>
 
       <section className="home-steps" aria-label="How RoomWatch works">
-        {STEPS.map(({ title, description }, index) => (
+        {STEPS.map(({ title, description }) => (
           <div className="home-step" key={title}>
-            <span>0{index + 1}</span>
             <div className="home-step-copy">
               <p className="home-step-title">{title}</p>
               <p className="home-step-description">{description}</p>

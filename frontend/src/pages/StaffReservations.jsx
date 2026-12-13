@@ -236,26 +236,27 @@ function StaffReservations() {
           <p className="staff-empty" role="status">Reservations could not be loaded.</p>
         ) : visibleReservations.length ? (
           <div className="campus-table-scroll" role="region" aria-labelledby="reservations-heading" tabIndex={0}>
-            <table className="campus-table">
-              <thead>
-                <tr>
-                  <th scope="col">Room</th>
-                  <th scope="col">When</th>
-                  <th scope="col">Purpose</th>
-                  <th scope="col">Group</th>
-                  <th scope="col">Status</th>
+            <table className="campus-table campus-table-responsive" role="table">
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th scope="col" role="columnheader">Room</th>
+                  <th scope="col" role="columnheader">When</th>
+                  <th scope="col" role="columnheader">Purpose</th>
+                  <th scope="col" role="columnheader">Group</th>
+                  <th scope="col" role="columnheader">Status</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody role="rowgroup">
                 {visibleReservations.map((reservation) => (
-                  <tr key={reservation.id}>
-                    <td>{reservation.roomName}<br /><small>{reservation.userName}</small></td>
-                    <td className="campus-mono campus-table-time">
+                  <tr key={reservation.id} role="row">
+                    <td role="cell">{reservation.roomName}<br /><small>{reservation.userName}</small></td>
+                    <td role="cell" className="campus-mono campus-table-time">
+                      <span className="campus-table-label" aria-hidden="true">When</span>
                       {fmtDate(reservation.date)}<br />{timeRange(reservation.startTime, reservation.endTime)}
                     </td>
-                    <td>{reservation.purpose || 'Purpose not provided.'}</td>
-                    <td className="campus-mono">{reservation.students}</td>
-                    <td>
+                    <td role="cell"><span className="campus-table-label" aria-hidden="true">Purpose</span>{reservation.purpose || 'Purpose not provided.'}</td>
+                    <td role="cell" className="campus-mono"><span className="campus-table-label" aria-hidden="true">Group</span>{reservation.students}</td>
+                    <td role="cell">
                       <span className={`staff-chip staff-chip-${reservation.status}`}>
                         {reservation.status[0].toUpperCase()}{reservation.status.slice(1)}
                       </span>

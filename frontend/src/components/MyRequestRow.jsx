@@ -11,12 +11,15 @@ function MyRequestRow({ request, onViewDetails, onViewReason, onCancel, onDelete
   const { roomName, date, startTime, endTime, students, classType, status } = request
 
   return (
-    <tr>
-      <td>{roomName}<br /><small>{classType}</small></td>
-      <td className="campus-mono campus-table-time">{fmtDate(date)}<br />{timeRange(startTime, endTime)}</td>
-      <td>{request.purpose || 'Purpose not provided.'}</td>
-      <td className="campus-mono">{students}</td>
-      <td>
+    <tr role="row">
+      <td role="cell">{roomName}<br /><small>{classType}</small></td>
+      <td role="cell" className="campus-mono campus-table-time">
+        <span className="campus-table-label" aria-hidden="true">When</span>
+        {fmtDate(date)}<br />{timeRange(startTime, endTime)}
+      </td>
+      <td role="cell"><span className="campus-table-label" aria-hidden="true">Purpose</span>{request.purpose || 'Purpose not provided.'}</td>
+      <td role="cell" className="campus-mono"><span className="campus-table-label" aria-hidden="true">Group</span>{students}</td>
+      <td role="cell">
         <span className={`campus-status ${STATUS_TONE[status] ?? ''}`}>{cap(status)}</span>
         <div className="campus-actions campus-table-actions">
           {['pending', 'approved', 'cancelled'].includes(status) && (

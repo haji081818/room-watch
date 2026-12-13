@@ -1,7 +1,6 @@
 import json
 import re
 import time
-import urllib.request
 
 from django.conf import settings
 from django.contrib.auth.hashers import check_password, make_password
@@ -51,6 +50,33 @@ DUMMY_PASSWORD_HASH = make_password('roomwatch-timing-equalizer')
 LOGIN_FAILED = 'Email or password is incorrect.'
 
 EMAIL_RE = re.compile(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
+
+
+def call_ai(messages, temperature=0.3, timeout=15):
+    """Send a chat completion request using the Groq SDK."""
+    if not settings.AI_API_KEY or not settings.AI_MODEL:
+        raise RuntimeError('AI configuration is incomplete.')
+
+    from groq import Groq
+
+    client = Groq(
+        api_key=settings.AI_API_KEY,
+        timeout=timeout,
+    )
+
+    response = client.chat.completions.create(
+        model=settings.AI_MODEL,
+        messages=messages,
+        temperature=temperature,
+        max_tokens=500,
+    )
+
+    content = response.choices[0].message.content
+
+    if not isinstance(content, str) or not content.strip():
+        raise RuntimeError('AI returned an empty response.')
+
+    return content.strip()
 
 
 def capitalize_purpose(text):
@@ -154,6 +180,77 @@ RECOMMENDATION_TIME_ERROR = (
 )
 
 
+def ai_rank_rooms(options, students):
+    """Rank only rooms already verified as available by Django."""
+    if not options:
+        return options
+
+    messages = [
+        {
+            'role': 'system',
+            'content': (
+                'You are RoomWatch, a campus laboratory room recommendation '
+                'assistant. Rank only the supplied rooms. Consider how closely '
+                'each room matches the requested group size using its seats '
+                'and computers. Never invent room features or availability. '
+                'Return valid JSON only, using this structure: '
+                '{"recommendations":[{"id":1,"reason":"..."}]}. '
+                'Include every supplied room exactly once.'
+            ),
+        },
+        {
+            'role': 'user',
+            'content': json.dumps({
+                'students': students,
+                'available_rooms': [
+                    {
+                        'id': room['id'],
+                        'name': room['name'],
+                        'seats': room['seats'],
+                        'computers': room['computers'],
+                    }
+                    for room in options
+                ],
+            }),
+        },
+    ]
+
+    try:
+        content = call_ai(messages, temperature=0.2)
+        result = json.loads(content)
+        recommendations = result['recommendations']
+
+        if not isinstance(recommendations, list):
+            return options
+
+        original_ids = [room['id'] for room in options]
+        returned_ids = [item['id'] for item in recommendations]
+
+        if (
+            len(returned_ids) != len(original_ids)
+            or set(returned_ids) != set(original_ids)
+            or len(set(returned_ids)) != len(returned_ids)
+        ):
+            return options
+
+        room_lookup = {room['id']: room for room in options}
+        ranked = []
+
+        for item in recommendations:
+            room = room_lookup[item['id']].copy()
+            reason = item.get('reason')
+
+            if isinstance(reason, str) and reason.strip():
+                room['reason'] = reason.strip()[:250]
+
+            ranked.append(room)
+
+        return ranked
+
+    except Exception:
+        return options
+
+
 class RecommendationsView(APIView):
     def post(self, request):
         serializer = RecommendationSerializer(data=request.data)
@@ -184,7 +281,17 @@ class RecommendationsView(APIView):
         options = services.recommend(
             day, start, end, students, data['start'], data['end']
         )
-        return Response({'rooms': options, 'source': 'rules'})
+
+        if not options:
+            return Response({'rooms': [], 'source': 'rules'})
+
+        ranked_options = ai_rank_rooms(options, students)
+        source = 'ai' if ranked_options != options else 'rules'
+
+        return Response({
+            'rooms': ranked_options,
+            'source': source,
+        })
 
 
 RESERVATION_INPUT_ERROR = (
@@ -543,7 +650,44 @@ class RoomMaintenanceView(APIView):
         return Response({'ok': True})
 
 
-_insight_cache = {'expires_at': 0.0, 'text': ''}
+_insight_cache = {'expires_at': 0.0, 'text': '', 'source': 'fallback'}
+
+
+def _build_fallback_insight(overview):
+    """Build a factual operational summary from live lab metrics when offline or unconfigured."""
+    stats = overview['stats']
+    busiest = overview['busiestHours']
+    peak = max(busiest, key=lambda item: item['value'], default=None)
+
+    open_labs = stats['openLabs']
+    busy_now = stats['busyNow']
+    utilization = stats['utilizationToday']
+    pending = stats['pending']
+    approved_today = stats['approvedToday']
+
+    if open_labs == 0:
+        return (
+            'All computer laboratories are currently under maintenance. '
+            f'{pending} reservation request(s) remain pending review.'
+        )
+
+    parts = [
+        f'{busy_now} of {open_labs} open lab(s) are currently occupied '
+        f'({utilization}% daily utilization).'
+    ]
+    if peak and peak['value'] > 0:
+        hour = peak['hour']
+        label = f'{hour % 12 or 12}:00 {"AM" if hour < 12 else "PM"}'
+        parts.append(f'Peak activity starts around {label} ({peak["value"]} session(s)).')
+    if pending > 0:
+        parts.append(
+            f'{pending} pending request(s) await staff review ({approved_today} approved today).'
+        )
+    else:
+        parts.append(
+            f'Approval queue is clear with 0 pending requests ({approved_today} approved today).'
+        )
+    return ' '.join(parts)
 
 
 class AiInsightsView(APIView):
@@ -551,66 +695,43 @@ class AiInsightsView(APIView):
 
     def get(self, request):
         if _insight_cache['expires_at'] > time.time():
-            return Response({'text': _insight_cache['text']})
-
-        if not settings.AI_API_URL or not settings.AI_MODEL:
-            raise ApiError(
-                status.HTTP_503_SERVICE_UNAVAILABLE,
-                'AI insights are temporarily unavailable.',
-            )
+            return Response({
+                'text': _insight_cache['text'],
+                'source': _insight_cache['source'],
+            })
 
         overview = services.staff_overview()
         metrics = {
             **overview['stats'],
             'busiestHours': overview['busiestHours'],
         }
-        headers = {'Content-Type': 'application/json'}
-        if settings.AI_API_KEY:
-            headers['Authorization'] = f'Bearer {settings.AI_API_KEY}'
-        payload = json.dumps({
-            'model': settings.AI_MODEL,
-            'messages': [
-                {
-                    'role': 'system',
-                    'content': (
-                        'Write one concise, factual operations insight from '
-                        'the supplied aggregate lab metrics. Do not infer '
-                        'causes or mention people.'
-                    ),
-                },
-                {'role': 'user', 'content': json.dumps(metrics)},
-            ],
-            'temperature': 0.3,
-        }).encode('utf-8')
 
         try:
-            api_request = urllib.request.Request(
-                settings.AI_API_URL,
-                data=payload,
-                headers=headers,
-                method='POST',
+            text = call_ai(
+                [
+                    {
+                        'role': 'system',
+                        'content': (
+                            'Write one concise, factual operations insight from '
+                            'the supplied aggregate lab metrics. Do not infer '
+                            'causes or mention people.'
+                        ),
+                    },
+                    {'role': 'user', 'content': json.dumps(metrics)},
+                ],
+                temperature=0.3,
+                timeout=10,
             )
-            with urllib.request.urlopen(api_request, timeout=10) as response:
-                result = json.loads(response.read().decode('utf-8'))
+            _insight_cache['expires_at'] = time.time() + 300
+            _insight_cache['text'] = text
+            _insight_cache['source'] = 'ai'
+            return Response({'text': text, 'source': 'ai'})
         except Exception:
-            raise ApiError(
-                status.HTTP_503_SERVICE_UNAVAILABLE,
-                'AI insights are temporarily unavailable.',
-            )
-
-        try:
-            text = result['choices'][0]['message']['content']
-        except (KeyError, IndexError, TypeError):
-            text = None
-        if not isinstance(text, str) or not text.strip():
-            raise ApiError(
-                status.HTTP_503_SERVICE_UNAVAILABLE,
-                'AI insights are temporarily unavailable.',
-            )
-
-        _insight_cache['expires_at'] = time.time() + 3600
-        _insight_cache['text'] = text.strip()
-        return Response({'text': _insight_cache['text']})
+            fallback_text = _build_fallback_insight(overview)
+            _insight_cache['expires_at'] = time.time() + 60
+            _insight_cache['text'] = fallback_text
+            _insight_cache['source'] = 'fallback'
+            return Response({'text': fallback_text, 'source': 'fallback'})
 
 
 SCHEDULE_INPUT_ERROR = (

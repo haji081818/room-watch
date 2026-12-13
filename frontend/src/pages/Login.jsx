@@ -1,72 +1,49 @@
-import { useState } from "react";
-import { api, setToken } from "../api.js";
+﻿import { useState } from 'react'
+import { api, setToken } from '../api.js'
 
 function Login({ onLogin }) {
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
 
-  const submit = async (e) => {
-    e.preventDefault();
-    setBusy(true);
-    setError("");
+  const submit = async (event) => {
+    event.preventDefault()
+    const form = new FormData(event.currentTarget)
+    setBusy(true)
+    setError('')
     try {
-      const data = await api("/auth/login", {
-        method: "POST",
-        body: { email, password },
-      });
-      setToken(data.token);
-      onLogin(data.user);
+      const { token, user } = await api('/auth/login', {
+        method: 'POST',
+        body: { email: form.get('email'), password: form.get('password') },
+      })
+      setToken(token)
+      onLogin(user)
     } catch (err) {
-      setError(err.message);
+      setError(err.message)
     } finally {
-      setBusy(false);
+      setBusy(false)
     }
-  };
+  }
 
   return (
-    <div className="login">
-      <span className="nav-brand">RoomWatch</span>
-      <h1 className="page-title">Sign in</h1>
-      <p className="page-sub">
-        COT computer room availability and reservations for CTU Danao.
-      </p>
-      <form className="card login-form" onSubmit={submit}>
-        <label className="field">
-          Email
-          <input
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-            autoFocus
-          />
-        </label>
-        <label className="field">
-          Password
-          <input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-          />
-        </label>
-        {error && (
-          <p className="alert" role="alert">
-            {error}
-          </p>
-        )}
-        <button className="btn btn-primary" type="submit" disabled={busy}>
-          {busy ? "Signing in…" : "Sign in"}
-        </button>
-      </form>
-      <p className="footnote">
-        Accounts are provided by COT staff. Please contact the staff for login
-        credentials or assistance
-      </p>
-    </div>
-  );
+    <section className="campus-login" aria-labelledby="sign-in-title">
+      <figure className="campus-login-photo">
+        <figcaption>Cebu Technological University <strong>Danao Campus</strong></figcaption>
+      </figure>
+      <div className="campus-login-panel">
+        <div className="campus-login-content">
+          <h1 id="sign-in-title">Sign in to RoomWatch</h1>
+          <p className="campus-login-description">Use your campus account to check lab availability and request reservations.</p>
+          <form className="campus-form-stack" onSubmit={submit}>
+            <label>Campus email<input name="email" type="email" autoComplete="username" required /></label>
+            <label>Password<input name="password" type="password" autoComplete="current-password" required /></label>
+            {error && <p className="campus-error" role="alert">{error}</p>}
+            <button className="campus-primary" type="submit" disabled={busy} aria-busy={busy || undefined}>{busy ? 'Signing in…' : 'Sign in'}</button>
+          </form>
+          <p className="campus-login-help">Need help signing in? Contact COT staff.</p>
+        </div>
+      </div>
+    </section>
+  )
 }
 
-export default Login;
+export default Login

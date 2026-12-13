@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../api.js'
 import StaffDeclineForm from '../components/StaffDeclineForm.jsx'
+import CampusIcon from '../components/CampusIcon.jsx'
+import { Skeleton, SkeletonRows } from '../components/Skeleton.jsx'
 import { fmtDate, timeRange } from '../utils.js'
 
 const DASHBOARD_REFRESH_INTERVAL = 15000
@@ -18,14 +20,10 @@ const STATUS_LABELS = {
   maintenance: 'Maintenance',
 }
 
-function Skeleton({ className = '' }) {
-  return <span aria-hidden="true" className={`staff-skeleton ${className}`} />
-}
-
 function Staff() {
   const [data, setData] = useState(null)
   const [pending, setPending] = useState([])
-  const [summary, setSummary] = useState('')
+  const [summary, setSummary] = useState(null)
   const [summaryError, setSummaryError] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -70,7 +68,7 @@ function Staff() {
   const refreshSummary = useCallback(async () => {
     try {
       const result = await api('/ai/insights')
-      setSummary(result.text)
+      setSummary(result)
       setSummaryError('')
     } catch (err) {
       setSummaryError(err.message)
@@ -179,10 +177,9 @@ function Staff() {
 
   return (
     <section className="staff-dashboard">
-      <header className="staff-hero">
-        <p className="staff-eyebrow">COT Comlab · Staff</p>
-        <h1>Staff dashboard</h1>
-        <p>{currentDate} <span aria-hidden="true">·</span> Review requests and keep the rooms up to date.</p>
+      <header className="campus-page-banner">
+        <h1>Lab utilization</h1>
+        <p>{currentDate} <span aria-hidden="true">·</span> Review requests and keep the labs up to date.</p>
         <p className="staff-auto-refresh">
           Checks for updates every 15 seconds
           {lastUpdated && (
@@ -217,16 +214,17 @@ function Staff() {
 
       <div className="staff-stat-grid" aria-label="Today at a glance">
         {[
-          ['Pending requests', stats?.pending],
-          ['Approved today', stats?.approvedToday],
-          ['Rooms busy now', stats ? `${stats.busyNow} of ${stats.openLabs}` : null],
-          ['Room utilization today', stats ? `${stats.utilizationToday}%` : null],
-        ].map(([label, value]) => (
+          ['Pending requests', stats?.pending, 'clock'],
+          ['Approved today', stats?.approvedToday, 'check'],
+          ['Labs busy now', stats ? `${stats.busyNow} of ${stats.openLabs}` : null, 'monitor'],
+          ['Lab utilization today', stats ? `${stats.utilizationToday}%` : null, 'chart'],
+        ].map(([label, value, icon]) => (
           <article className="staff-card staff-stat-card" key={label}>
+            <span className="campus-tile-icon"><CampusIcon name={icon} /></span>
             <span className="staff-muted">{label}</span>
-            {value === undefined || value === null
+            {loading && !data
               ? <Skeleton className="staff-stat-skeleton" />
-              : <strong>{value}</strong>}
+              : <strong>{value ?? '—'}</strong>}
           </article>
         ))}
       </div>
@@ -243,9 +241,7 @@ function Staff() {
             </span>
           </div>
           {loading && !data ? (
-            <div className="staff-skeleton-list" aria-label="Loading requests">
-              <Skeleton /><Skeleton /><Skeleton />
-            </div>
+            <SkeletonRows label="Loading requests…" />
           ) : !data ? (
             <p className="staff-empty" role="status">Pending requests could not be loaded.</p>
           ) : pending.length === 0 ? (
@@ -313,9 +309,7 @@ function Staff() {
             </div>
           </div>
           {!data && loading ? (
-            <div className="staff-skeleton-list" aria-label="Loading reservations">
-              <Skeleton /><Skeleton /><Skeleton />
-            </div>
+            <SkeletonRows label="Loading reservations…" />
           ) : !data ? (
             <p className="staff-empty" role="status">Upcoming reservations could not be loaded.</p>
           ) : data?.upcoming.length ? (
@@ -346,8 +340,10 @@ function Staff() {
               <p>Reservation and class starts today</p>
             </div>
           </div>
-          {!data ? (
+          {!data && loading ? (
             <Skeleton className="staff-chart-skeleton" />
+          ) : !data ? (
+            <p className="staff-empty">Busiest hours could not be loaded.</p>
           ) : (
             <>
               <div className="staff-chart" aria-label="Hourly starts from 7 AM to 7 PM">
@@ -392,30 +388,39 @@ function Staff() {
         <section className="staff-card" aria-labelledby="ai-heading">
           <div className="staff-card-heading">
             <div>
-              <h2 id="ai-heading">AI usage summary</h2>
-              <p>Operational snapshot</p>
+              <h2 id="ai-heading">Lab usage summary</h2>
+              <p>{summary?.source === 'ai' ? 'AI-generated from lab metrics' : 'Operational snapshot'}</p>
             </div>
           </div>
-          <p className="staff-summary" role={summaryError ? 'alert' : undefined}>
-            {summaryError || summary || 'Preparing a summary…'}
-          </p>
+          {summaryError || summary ? (
+            <p className="staff-summary" role={summaryError ? 'alert' : undefined}>
+              {summaryError || summary.text}
+            </p>
+          ) : (
+            <div className="skeleton-copy" role="status">
+              <span className="staff-visually-hidden">Preparing a summary…</span>
+              <Skeleton />
+              <Skeleton />
+              <Skeleton className="skeleton-detail" />
+            </div>
+          )}
         </section>
       </div>
 
       <section className="staff-laboratories" aria-labelledby="labs-heading">
         <div className="staff-section-heading">
           <div>
-            <h2 id="labs-heading">Rooms</h2>
-            <p>Staff can close a room for maintenance.</p>
+            <h2 id="labs-heading">Laboratories</h2>
+            <p>Staff can close a lab for maintenance.</p>
           </div>
         </div>
         {!data && loading ? (
-          <div className="staff-lab-grid" aria-label="Loading rooms">
+          <div className="staff-lab-grid" aria-label="Loading laboratories">
             <div className="staff-card"><Skeleton /><Skeleton /></div>
             <div className="staff-card"><Skeleton /><Skeleton /></div>
           </div>
         ) : !data ? (
-          <p className="staff-empty" role="status">Room data could not be loaded.</p>
+          <p className="staff-empty" role="status">Laboratory data could not be loaded.</p>
         ) : data?.labs.length ? (
           <div className="staff-lab-grid">
             {data.labs.map((lab) => (
@@ -434,13 +439,13 @@ function Staff() {
                   disabled={Boolean(working)}
                   onClick={() => setMaintenance(lab)}
                 >
-                  {working === `lab-${lab.id}` ? 'Updating…' : lab.status === 'maintenance' ? 'Reopen room' : 'Close for maintenance'}
+                  {working === `lab-${lab.id}` ? 'Updating…' : lab.status === 'maintenance' ? 'Reopen lab' : 'Close for maintenance'}
                 </button>
               </article>
             ))}
           </div>
         ) : (
-          <p className="staff-empty" role="status">No room data available.</p>
+          <p className="staff-empty" role="status">No laboratory data available.</p>
         )}
       </section>
     </section>

@@ -1,5 +1,5 @@
 // Accepts minutes since midnight (420) or a time string ("07:00" / "07:00:00")
-const mins = (t) => (typeof t === 'number' ? t : Number(String(t).split(':')[0]) * 60 + Number(String(t).split(':')[1]))
+export const mins = (t) => (typeof t === 'number' ? t : Number(String(t).split(':')[0]) * 60 + Number(String(t).split(':')[1]))
 
 export function time12(t, meridiem = true) {
   const m = mins(t)
@@ -22,6 +22,27 @@ export const todayISO = () => {
 }
 
 export const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1)
+
+export function campusTime(now = new Date()) {
+  const campus = new Date(now.getTime() + 8 * 60 * 60 * 1000)
+  const local = campus.toISOString()
+  return {
+    date: local.slice(0, 10),
+    minutes: campus.getUTCHours() * 60 + campus.getUTCMinutes(),
+    dateTime: `${local.slice(0, 19)}+08:00`,
+  }
+}
+
+export function nextCampusSlot() {
+  const { date, minutes } = campusTime()
+  const next = Math.max(7 * 60, (Math.floor(minutes / 30) + 1) * 30)
+  if (next > 18 * 60) {
+    const tomorrow = new Date(Date.parse(date) + 24 * 60 * 60 * 1000)
+    return { date: tomorrow.toISOString().slice(0, 10), start: '07:00', end: '08:00', students: 5 }
+  }
+  const clock = (value) => `${String(Math.floor(value / 60)).padStart(2, '0')}:${String(value % 60).padStart(2, '0')}`
+  return { date, start: clock(next), end: clock(next + 60), students: 5 }
+}
 
 export function scrollToElement(target, offset = 24, onComplete) {
   if (!target) {

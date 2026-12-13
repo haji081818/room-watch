@@ -1,4 +1,4 @@
-# RoomWatch
+                            # RoomWatch
 
 ### COT Computer Lab Availability and Reservation System
 
@@ -202,7 +202,7 @@ Each group member contributes to the RoomWatch project through development, data
 | --------------------- | -------------------------------------- | ------------- |
 | Jahred Inguito        | Project setup and README documentation | Completed     |
 | Xyril Xian Ogario     | UI/UX and Frontend Setup               | Completed     |
-| Lester Batucan        | To be updated                          | Pending       |
+| Lester Batucan        | UI and Frontend Design                 | Processing    |
 | Edgil Manjac          | To be updated                          | Pending       |
 | Kent Ivan Lubas       | Database Tables Setup                  | Completed     |
 | Alix Supangan         | To be updated                          | Pending       |

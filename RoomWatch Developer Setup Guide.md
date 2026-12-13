@@ -20,7 +20,6 @@ MySQL database: roomwatchdb
 
 - `backend/` is the Django project. `config/` holds settings and URLs. `reservations/` holds the models, the API, the tests and the `seed_demo` command. Also `requirements.txt` and `.env.example`.
 - `frontend/` is the React app. `vite.config.js` forwards every `/api` request to Django.
-- `legacy-express/` is the old Node server. It is kept for reference only. Do not run it.
 - `backend/db/schema.sql` is an old reference file. Do not run it. Django creates the tables itself through migrations.
 
 ## 2. Install these first
@@ -243,8 +242,9 @@ The full contract is in `docs/DJANGO_API_PLAN.md`, section 6, if that file is in
 - **Base path:** `/api`, with no trailing slash.
 - **Login:** `POST /api/auth/login` with `{email, password}` returns `{token, user}`. Send the token as `Authorization: Bearer <token>` on every other call. Tokens expire after 8 hours and stop working after logout.
 - **Errors:** every error body is `{error: '<message>'}`. A 401 means sign in again. A 403 means staff only.
-- **Everyone signed in:** `GET /api/rooms`, `GET /api/availability?date=`, `POST /api/recommendations`, `POST /api/reservations`, `GET /api/reservations/mine`, `PATCH /api/reservations/{id}/cancel`, `DELETE /api/reservations/{id}`.
-- **Staff only:** `GET /api/reservations?status=`, `PATCH /api/reservations/{id}/decision`, the `/api/schedules` routes, `PATCH /api/rooms/{id}`, `GET /api/staff/dashboard`, `GET /api/staff/summary`.
+- **Everyone signed in:** `GET /api/rooms`, `GET /api/availability?date=`, `POST /api/recommendations`, `POST /api/reservations` (requires a `purpose`), `GET /api/reservations/mine`, `PATCH /api/reservations/{id}/cancel`, `DELETE /api/reservations/{id}`.
+- **Staff only:** `GET /api/reservations?status=`, `PUT /api/bookings/{id}/approve`, `PUT /api/bookings/{id}/decline` (a reason is required), `DELETE /api/staff/reservations/{id}`, the `/api/schedules` routes, `PATCH /api/rooms/{id}` and `PUT /api/rooms/{id}/maintenance`, `GET /api/staff/dashboard`, `GET /api/staff/summary`, `GET /api/staff/overview`, `GET /api/staff/requests/pending`, `GET/POST /api/staff/accounts`, `PUT /api/staff/accounts/{id}/deactivate`, `GET /api/ai/insights`.
+- **Account management:** staff can list, create and deactivate accounts through `/api/staff/accounts`. Deactivating a user also revokes their login tokens.
 - **No sign-up route yet.** Accounts come from `createsuperuser`, `seed_demo` or the admin site at `/admin`. A sign-up screen needs a new backend route first.
 - Dates are `YYYY-MM-DD`. Times are sent as `HH:MM` in 24-hour form and returned as `HH:MM:SS`.
 

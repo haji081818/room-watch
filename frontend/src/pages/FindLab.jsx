@@ -9,13 +9,37 @@ const startTimeHasPassed = (date, start) => {
   return hours * 60 + minutes <= now.getHours() * 60 + now.getMinutes();
 };
 
-function FindLab({ onNavigate }) {
-  const [form, setForm] = useState({
-    date: todayISO(),
-    start: "14:00",
-    end: "16:00",
+const defaultSearchForm = () => {
+  const now = new Date();
+  const currentMinutes = now.getHours() * 60 + now.getMinutes();
+  const openingMinutes = 7 * 60;
+  const closingMinutes = 19 * 60;
+  const durationMinutes = 2 * 60;
+  const nextHour = (Math.floor(currentMinutes / 60) + 1) * 60;
+  const startMinutes =
+    currentMinutes < openingMinutes ? openingMinutes : nextHour;
+  const useToday = startMinutes + durationMinutes <= closingMinutes;
+  const date = useToday ? now : new Date(now);
+
+  if (!useToday) date.setDate(date.getDate() + 1);
+
+  const formatDate = (value) =>
+    `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, "0")}-${String(value.getDate()).padStart(2, "0")}`;
+  const formatTime = (minutes) =>
+    `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+  const start = useToday ? startMinutes : openingMinutes;
+
+  return {
+    date: formatDate(date),
+    start: formatTime(start),
+    end: formatTime(start + durationMinutes),
     students: 28,
-  });
+  };
+};
+
+function FindLab({ onNavigate }) {
+  const [form, setForm] = useState(defaultSearchForm);
+  const [formEdited, setFormEdited] = useState(false);
   const [purpose, setPurpose] = useState("");
   const [result, setResult] = useState(null);
   const [requestLab, setRequestLab] = useState(null);
@@ -28,6 +52,7 @@ function FindLab({ onNavigate }) {
   const [error, setError] = useState("");
   const [requestError, setRequestError] = useState("");
   const resultsRef = useRef(null);
+  const userScrolledDuringSearchRef = useRef(false);
   const requestFormRef = useRef(null);
   const requestErrorRef = useRef(null);
   const endTimeRef = useRef(null);
@@ -51,7 +76,16 @@ function FindLab({ onNavigate }) {
   }, [requestLab]);
 
   useEffect(() => {
-    if (!result) return undefined;
+    if (!loading) return undefined;
+    const handleScroll = () => {
+      userScrolledDuringSearchRef.current = true;
+    };
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, [loading]);
+
+  useEffect(() => {
+    if (!result || userScrolledDuringSearchRef.current) return undefined;
     const target = resultsRef.current;
     if (!target) return undefined;
     return scrollToElement(target);
@@ -98,6 +132,7 @@ function FindLab({ onNavigate }) {
 
   const set = (key) => (event) => {
     setForm((current) => ({ ...current, [key]: event.target.value }));
+    setFormEdited(true);
     setError("");
     setRequestError("");
     if (result) {
@@ -119,22 +154,33 @@ function FindLab({ onNavigate }) {
   const search = async (event) => {
     event.preventDefault();
     if (loading || requesting) return;
-    const query = body();
+    let query = body();
     if (query.end <= query.start) {
       setError("End time must be after the start time.");
       endTimeRef.current?.focus();
       return;
     }
     if (startTimeHasPassed(query.date, query.start)) {
-      setError("This start time has already passed. Choose a future time.");
-      setResult(null);
-      setRequestLab(null);
-      setSearchedForm(null);
-      setSearchNeedsRefresh(false);
-      setConfirmation(false);
-      setRequestedLab(null);
-      return;
+      if (formEdited) {
+        setError("This start time has already passed. Choose a future time.");
+        setResult(null);
+        setRequestLab(null);
+        setSearchedForm(null);
+        setSearchNeedsRefresh(false);
+        setConfirmation(false);
+        setRequestedLab(null);
+        return;
+      }
+
+      const refreshedForm = defaultSearchForm();
+      setForm(refreshedForm);
+      query = {
+        ...refreshedForm,
+        classType: "Computer Lab",
+        students: Number(refreshedForm.students),
+      };
     }
+    userScrolledDuringSearchRef.current = false;
     setLoading(true);
     setError("");
     setSearchNeedsRefresh(false);
@@ -177,7 +223,9 @@ function FindLab({ onNavigate }) {
     event.preventDefault();
     if (!requestLab || requesting) return;
     if (startTimeHasPassed(searchedForm.date, searchedForm.start)) {
-      setRequestError("This start time has already passed. Search again for a future time.");
+      setRequestError(
+        "This start time has already passed. Search again for a future time.",
+      );
       return;
     }
     if (!purpose.trim()) {
@@ -186,9 +234,9 @@ function FindLab({ onNavigate }) {
       );
       return;
     }
-    const formattedPurpose = purpose.trim().replace(/\p{L}/u, (letter) =>
-      letter.toUpperCase(),
-    );
+    const formattedPurpose = purpose
+      .trim()
+      .replace(/\p{L}/u, (letter) => letter.toUpperCase());
     setRequestError("");
     setPurpose(formattedPurpose);
     setRequesting(requestLab.id);
@@ -213,6 +261,7 @@ function FindLab({ onNavigate }) {
   };
 
   const rooms = result?.rooms ?? [];
+  const bestRoom = rooms[0];
   const selectedDate = searchedForm
     ? new Date(`${searchedForm.date}T12:00:00`).toLocaleDateString("en-US", {
         weekday: "long",
@@ -234,10 +283,7 @@ function FindLab({ onNavigate }) {
         </p>
       </header>
 
-      <form
-        className="card search search-panel"
-        onSubmit={search}
-      >
+      <form className="card search search-panel" onSubmit={search}>
         <div className="search-intro">
           <span className="search-step">01</span>
           <div>
@@ -299,9 +345,15 @@ function FindLab({ onNavigate }) {
           disabled={loading || Boolean(requesting)}
           aria-busy={loading || Boolean(requesting)}
         >
-          <span>Show available rooms</span>
+          <span>{loading ? "Searching rooms…" : "Show available rooms"}</span>
         </button>
       </form>
+
+      {loading && (
+        <p className="search-status" role="status">
+          Checking room availability and ranking matches…
+        </p>
+      )}
 
       {searchNeedsRefresh && (
         <p className="notice" role="status">
@@ -313,6 +365,29 @@ function FindLab({ onNavigate }) {
         <p className="alert" role="alert">
           {error}
         </p>
+      )}
+
+      {loading && (
+        <div
+          className="room-results-loading"
+          aria-label="Loading room recommendations"
+          aria-busy="true"
+          aria-hidden="true"
+        >
+          {Array.from({ length: 3 }, (_, index) => (
+            <article
+              key={index}
+              className="card room-result room-result-skeleton"
+            >
+              <div className="room-result-content">
+                <span className="room-skeleton room-skeleton-title" />
+                <span className="room-skeleton room-skeleton-meta" />
+                <span className="room-skeleton room-skeleton-reason" />
+              </div>
+              <span className="room-skeleton room-skeleton-action" />
+            </article>
+          ))}
+        </div>
       )}
 
       {!result && !confirmation && (
@@ -342,27 +417,11 @@ function FindLab({ onNavigate }) {
             <li>
               <h3>Staff make the final call</h3>
               <p>
-                Staff approve or decline each request. You can follow the
-                result in My requests.
+                Staff approve or decline each request. You can follow the result
+                in My requests.
               </p>
             </li>
           </ul>
-          <div className="find-help-actions">
-            <button
-              className="btn"
-              type="button"
-              onClick={() => onNavigate?.("availability")}
-            >
-              Check room availability
-            </button>
-            <button
-              className="link-btn"
-              type="button"
-              onClick={() => onNavigate?.("requests")}
-            >
-              Go to My requests
-            </button>
-          </div>
         </section>
       )}
 
@@ -431,6 +490,53 @@ function FindLab({ onNavigate }) {
                 rooms that fit everyone for the full time slot.
               </p>
             </div>
+          )}
+          {bestRoom && (
+            <section
+              className="recommendation-insight"
+              aria-labelledby="recommendation-insight-title"
+            >
+              <span className="recommendation-insight-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none">
+                  <path
+                    d="m12 3 1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7L12 3Z"
+                    stroke="currentColor"
+                    strokeWidth="1.7"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="m19 15 .9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15Z"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </span>
+              <div className="recommendation-insight-content">
+                <div className="recommendation-insight-heading">
+                  <h3 id="recommendation-insight-title">
+                    {result.source === "ai"
+                      ? "AI Recommendation Insight"
+                      : "Rule-based Recommendation Insight"}
+                  </h3>
+                  <span className="recommendation-insight-source">
+                    {result.source === "ai" ? "AI ranked" : "Rule based"}
+                  </span>
+                </div>
+                <p className="recommendation-insight-match">
+                  Best match: <strong>{bestRoom.name}</strong>
+                </p>
+                {bestRoom.reason && (
+                  <p className="recommendation-insight-reason">
+                    {bestRoom.reason}
+                  </p>
+                )}
+                <p className="recommendation-insight-criteria">
+                  Matched using {bestRoom.seats} seats, {bestRoom.computers}{" "}
+                  computers, and your group of {searchedForm.students}.
+                </p>
+              </div>
+            </section>
           )}
           {rooms.map((lab, index) => (
             <article

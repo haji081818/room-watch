@@ -13,7 +13,9 @@ const STATUS_CARDS = [
 ];
 
 function Availability() {
-  const [snapshot, setSnapshot] = useState(() => snapshotsByToken.get(getToken()) ?? null);
+  const [snapshot, setSnapshot] = useState(
+    () => snapshotsByToken.get(getToken()) ?? null,
+  );
   const [error, setError] = useState("");
   const [lastUpdated, setLastUpdated] = useState(null);
   const [retrying, setRetrying] = useState(false);
@@ -80,7 +82,8 @@ function Availability() {
                 {lastUpdated.toLocaleTimeString("en-US", {
                   hour: "numeric",
                   minute: "2-digit",
-                })}. Availability may be out of date.
+                })}
+                . Availability may be out of date.
               </span>
             )}
           </div>
@@ -148,8 +151,7 @@ function Availability() {
                 <p>Daily schedules from 7:00 AM to 7:00 PM</p>
               </div>
               <span>
-                {rooms.length}{" "}
-                {rooms.length === 1 ? "room" : "rooms"}
+                {rooms.length} {rooms.length === 1 ? "room" : "rooms"}
               </span>
             </div>
 

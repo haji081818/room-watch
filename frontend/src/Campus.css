@@ -1,9 +1,18 @@
-﻿.campus-width {
-  max-width: 1280px;
+.campus-width {
+  width: min(100%, 1280px);
+  min-width: 0;
   margin-inline: auto;
   padding-inline: clamp(16px, 3vw, 32px);
 }
 
+#root {
+  container: roomwatch / inline-size;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 100svh;
+}
+#root > main { flex: 1; }
 .campus-header {
   background: var(--card);
   border-bottom: 1px solid var(--border);
@@ -515,27 +524,28 @@ html:has(.reservation-drawer[open]) { overflow: hidden; }
 
 .finder-hero {
   --finder-photo: url('/computer-lab-hd.jpg');
-  --finder-photo-position: center 49%;
-  --finder-photo-shade: linear-gradient(90deg, rgb(12 24 40 / 96%), rgb(12 24 40 / 77%) 32%, rgb(12 24 40 / 23%) 65%, transparent);
+  --finder-photo-position: center 51%;
+  --finder-photo-shade: linear-gradient(90deg, rgb(12 24 40 / 96%), rgb(12 24 40 / 78%) 32%, rgb(12 24 40 / 24%) 68%, rgb(12 24 40 / 8%));
   background:
-    linear-gradient(to bottom, transparent 58%, color-mix(in srgb, var(--bg) 44%, transparent) 79%, var(--bg) 100%),
+    linear-gradient(to bottom, transparent 45%, color-mix(in srgb, var(--bg) 25%, transparent) 63%, color-mix(in srgb, var(--bg) 72%, transparent) 82%, var(--bg) 100%),
     var(--finder-photo-shade),
     var(--finder-photo) var(--finder-photo-position) / cover,
     #111e30;
   color: #fff;
 }
 .finder-intro {
-  min-height: clamp(370px, 61svh, 560px);
+  min-height: clamp(340px, 57svh, 530px);
   display: flex;
   flex-direction: column;
   justify-content: center;
-  padding-block: 42px 104px;
+  padding-block: 36px 106px;
 }
 .finder-intro h1 {
-  max-width: 12ch;
-  font: 700 clamp(46px, 6.4vw, 96px)/.99 var(--display);
-  letter-spacing: -.065em;
+  max-width: 14ch;
+  font: 700 clamp(44px, 6vw, 84px)/1.01 var(--display);
+  letter-spacing: -.055em;
   text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 .finder-intro p {
   max-width: 35ch;
@@ -544,11 +554,11 @@ html:has(.reservation-drawer[open]) { overflow: hidden; }
   font-size: clamp(16px, 1.5vw, 20px);
   line-height: 1.5;
 }
-.finder-content { position: relative; margin-top: -60px; }
+.finder-content { position: relative; margin-top: -70px; padding-bottom: 16px; }
 .finder-search {
   padding: clamp(18px, 3vw, 32px);
-  border-radius: 18px;
-  box-shadow: 0 18px 48px -28px rgb(5 13 25 / 65%);
+  border-radius: 20px;
+  box-shadow: 0 22px 48px -22px rgb(5 13 25 / 58%);
 }
 .finder-search-heading {
   display: flex;
@@ -556,7 +566,9 @@ html:has(.reservation-drawer[open]) { overflow: hidden; }
   align-items: center;
   justify-content: space-between;
   gap: 7px 16px;
-  margin-bottom: 20px;
+  margin-bottom: 18px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
 }
 .finder-search-heading h2,
 .finder-results h2 {
@@ -569,8 +581,11 @@ html:has(.reservation-drawer[open]) { overflow: hidden; }
   align-items: center;
   gap: 7px;
   margin: 0;
+  padding: 5px 9px;
+  border-radius: 7px;
+  background: var(--campus-inset);
   color: var(--muted);
-  font-size: 13px;
+  font-size: 14px;
 }
 .finder-search-heading svg { width: 17px; height: 17px; }
 .page-content .finder-search .campus-fields {
@@ -578,18 +593,18 @@ html:has(.reservation-drawer[open]) { overflow: hidden; }
   gap: 12px;
 }
 .finder-search label {
-  gap: 6px;
-  font-size: 13px;
+  gap: 7px;
+  font-size: 14px;
   font-weight: 700;
 }
 .page-content .finder-search .campus-fields input,
 .page-content .finder-search .campus-fields > button {
-  min-height: 49px;
+  min-height: 52px;
   border-radius: 9px;
 }
 .page-content .finder-search .campus-fields input {
   padding-inline: 12px;
-  background: var(--bg);
+  background: var(--campus-inset);
   font-size: 16px;
   font-weight: 500;
 }
@@ -598,6 +613,7 @@ html:has(.reservation-drawer[open]) { overflow: hidden; }
   justify-content: center;
   align-items: center;
   gap: 8px;
+  font-size: 15px;
 }
 .finder-submit svg { flex: none; width: 18px; height: 18px; }
 .finder-error { margin: 14px 0 0; }
@@ -608,14 +624,14 @@ html:has(.reservation-drawer[open]) { overflow: hidden; }
 .finder-confirmation > svg { color: var(--success); }
 .finder-confirmation > button { margin-inline-start: auto; }
 
-@media (max-width: 900px) {
+@container roomwatch (max-width: 900px) {
   .campus-header:not(.campus-header-entry) .campus-header-top { grid-template-columns: minmax(0, 1fr) auto; }
   .campus-header .campus-navigation { grid-area: 2 / 1 / auto / -1; justify-content: start; }
   .page-content .finder-search .campus-fields { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .finder-search .finder-submit { grid-column: 1 / -1; }
 }
 
-@media (max-width: 760px) {
+@container roomwatch (max-width: 760px) {
   .campus-header-entry .campus-header-top { min-height: 74px; }
   .page-content.campus-entry { min-height: calc(100svh - 74px); align-content: start; padding-block-start: 6px; }
   .campus-login { grid-template-columns: 1fr; min-height: 0; border-radius: 16px; }
@@ -625,7 +641,7 @@ html:has(.reservation-drawer[open]) { overflow: hidden; }
   .finder-results .campus-room > div:empty { display: none; }
 }
 
-@media (max-width: 560px) {
+@container roomwatch (max-width: 560px) {
   .campus-header:not(.campus-header-entry) .campus-header-top { grid-template-columns: minmax(0, 1fr); }
   .campus-header .campus-navigation { grid-area: 3 / 1 / auto / -1; }
   .campus-session { justify-content: space-between; }
@@ -635,15 +651,21 @@ html:has(.reservation-drawer[open]) { overflow: hidden; }
     --finder-photo-shade: linear-gradient(90deg, rgb(12 24 40 / 92%), rgb(12 24 40 / 46%));
   }
   .finder-intro {
-    min-height: 296px;
-    padding-block: 28px 72px;
+    min-height: 252px;
+    padding-block: 24px 64px;
   }
-  .finder-intro h1 { font-size: clamp(43px, 10vw, 56px); }
+  .finder-intro h1 { font-size: clamp(38px, 10cqw, 56px); }
   .finder-intro p { margin-top: 14px; }
   .finder-content { margin-top: -39px; }
   .page-content .finder-search .campus-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .finder-search label:has(input[type='date']) { grid-column: 1 / -1; }
   .finder-search .finder-submit { grid-column: auto; }
+}
+
+@container roomwatch (max-width: 360px) {
+  .campus-header .campus-navigation > button { padding-inline: 9px; }
+  .finder-search-heading { row-gap: 10px; }
+  .page-content .finder-search .campus-fields input { padding-inline: 7px; }
 }
 
 @media (pointer: coarse) {

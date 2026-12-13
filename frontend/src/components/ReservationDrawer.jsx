@@ -68,7 +68,7 @@ function ReservationDrawer({ room, slot, onClose, onReserve }) {
         <footer className="reservation-footer">
           <p>Staff review your request before the lab is booked.</p>
           <button type="button" onClick={() => drawer.current.close()} disabled={busy}>Cancel</button>
-          <button className="campus-primary" type="submit" disabled={busy}>{busy ? 'Sending…' : 'Send request'}</button>
+          <button className="campus-primary" type="submit" disabled={busy} aria-busy={busy || undefined}>{busy ? 'Sending…' : 'Send request'}</button>
         </footer>
       </form>
     </dialog>

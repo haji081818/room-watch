@@ -29,7 +29,7 @@ function CampusSession({ user, onLogout }) {
 function NavBar({ tabs, page, onNavigate, user, onLogout }) {
   return (
     <header className={`campus-header${user ? '' : ' campus-header-entry'}`}>
-      <div className={`campus-width campus-header-top${tabs.length > 2 ? ' campus-header-staff' : ''}`}>
+      <div className={`campus-width campus-header-top${user?.role === 'staff' ? ' campus-header-staff' : ''}`}>
         <CampusBrand />
         {tabs.length > 0 && (
           <nav className="campus-navigation" aria-label="Main">

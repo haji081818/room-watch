@@ -54,13 +54,13 @@ function FindLab({ onNavigate }) {
         <section className="campus-panel finder-search" aria-labelledby="finder-title">
           <div className="finder-search-heading">
             <h2 id="finder-title">Search by schedule</h2>
-            <p><CampusIcon name="clock" /> Booking hours 7 AM–7 PM</p>
+            <p><CampusIcon name="clock" /> 7 AM–7 PM PHT</p>
           </div>
           <form className="campus-fields" onChange={() => { setResult(null); setError('') }} onSubmit={search}>
             <SlotFields defaults={defaults} disabled={loading} />
-            <button className="campus-primary finder-submit" type="submit" disabled={loading}>
+            <button className="campus-primary finder-submit" type="submit" disabled={loading} aria-busy={loading || undefined}>
               <CampusIcon name="search" />
-              {loading ? 'Finding rooms…' : 'Find rooms'}
+              {loading ? 'Finding labs…' : 'Find labs'}
             </button>
           </form>
           {error && <p className="campus-error finder-error" role="alert">{error}</p>}

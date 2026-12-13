@@ -226,9 +226,17 @@ function MyRequests({ onNavigate }) {
 
             {filteredItems.length > 0 ? (
               <div className="campus-panel campus-table-scroll" role="region" aria-labelledby="requests-list-title" tabIndex={0}>
-                <table className="campus-table">
-                  <thead><tr><th scope="col">Room</th><th scope="col">When</th><th scope="col">Purpose</th><th scope="col">Group</th><th scope="col">Status</th></tr></thead>
-                  <tbody>
+                  <table className="campus-table campus-table-responsive" role="table">
+                    <thead role="rowgroup">
+                      <tr role="row">
+                        <th scope="col" role="columnheader">Room</th>
+                        <th scope="col" role="columnheader">When</th>
+                        <th scope="col" role="columnheader">Purpose</th>
+                        <th scope="col" role="columnheader">Group</th>
+                        <th scope="col" role="columnheader">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody role="rowgroup">
                     {filteredItems.map((request) => (
                       <MyRequestRow
                         key={request.id}

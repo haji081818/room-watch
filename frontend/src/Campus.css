@@ -625,6 +625,7 @@ html:has(.reservation-drawer[open]) { overflow: hidden; }
 .finder-results, .finder-confirmation { margin-top: 24px; }
 .finder-results .campus-panel, .finder-confirmation { border-radius: 14px; }
 .finder-results .campus-room { padding: 16px 20px; }
+.finder-recommendation-reason { margin: 4px 0 0; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
 .finder-confirmation { padding: 14px 18px; }
 .finder-confirmation > svg { color: var(--success); }
 .finder-confirmation > button { margin-inline-start: auto; }

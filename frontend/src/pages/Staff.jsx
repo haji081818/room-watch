@@ -26,7 +26,7 @@ function Skeleton({ className = '' }) {
 function Staff() {
   const [data, setData] = useState(null)
   const [pending, setPending] = useState([])
-  const [summary, setSummary] = useState('')
+  const [summary, setSummary] = useState(null)
   const [summaryError, setSummaryError] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -71,7 +71,7 @@ function Staff() {
   const refreshSummary = useCallback(async () => {
     try {
       const result = await api('/ai/insights')
-      setSummary(result.text)
+      setSummary(result)
       setSummaryError('')
     } catch (err) {
       setSummaryError(err.message)
@@ -393,12 +393,12 @@ function Staff() {
         <section className="staff-card" aria-labelledby="ai-heading">
           <div className="staff-card-heading">
             <div>
-              <h2 id="ai-heading">AI usage summary</h2>
-              <p>Operational snapshot</p>
+              <h2 id="ai-heading">Lab usage summary</h2>
+              <p>{summary?.source === 'ai' ? 'AI-generated from lab metrics' : 'Operational snapshot'}</p>
             </div>
           </div>
           <p className="staff-summary" role={summaryError ? 'alert' : undefined}>
-            {summaryError || summary || 'Preparing a summary…'}
+            {summaryError || summary?.text || 'Preparing a summary…'}
           </p>
         </section>
       </div>

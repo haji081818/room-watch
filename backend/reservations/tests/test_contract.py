@@ -361,13 +361,11 @@ class RoomMaintenanceTests(ContractTestCase):
 
 class AiInsightsTests(ContractTestCase):
     @override_settings(AI_API_URL='', AI_API_KEY='', AI_MODEL='')
-    def test_insights_unconfigured_503(self):
+    def test_insights_unconfigured_uses_lab_metrics(self):
         response = self.client.get('/api/ai/insights')
-        self.assertEqual(response.status_code, 503)
-        self.assertEqual(
-            response.json(),
-            {'error': 'AI insights are temporarily unavailable.'},
-        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['source'], 'fallback')
+        self.assertIn('pending requests', response.json()['text'])
 
     def test_insights_staff_only(self):
         self.as_student()

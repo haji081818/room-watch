@@ -33,8 +33,8 @@ function FindLab({ onNavigate }) {
     }
     setLoading(true)
     try {
-      const { rooms } = await api('/recommendations', { method: 'POST', body: slot })
-      setResult({ rooms, slot })
+      const { rooms, source } = await api('/recommendations', { method: 'POST', body: slot })
+      setResult({ rooms, source, slot })
     } catch (err) {
       setError(err.message)
     } finally {
@@ -83,7 +83,14 @@ function FindLab({ onNavigate }) {
               <div className="campus-panel">
                 {result.rooms.map((room, index) => (
                   <LabCard key={room.id} room={room} onReserve={() => setReservation({ room, slot: result.slot })}>
-                    <div>{index === 0 && <span className="campus-status status-free">Best capacity match</span>}</div>
+                    <div>
+                      {index === 0 && (
+                        <span className="campus-status status-free">
+                          {result.source === 'ai' ? 'Top AI recommendation' : 'Best capacity match'}
+                        </span>
+                      )}
+                      {room.reason && <p className="finder-recommendation-reason">{room.reason}</p>}
+                    </div>
                     <div>{room.score ?? Math.min(room.seats, room.computers) - result.slot.students} spare places</div>
                   </LabCard>
                 ))}

@@ -52,7 +52,7 @@ const STEPS = [
   },
 ];
 
-function Home({ onNavigate }) {
+function Home({ onNavigate, isStaff = false }) {
   const [rooms, setRooms] = useState(null);
   const [error, setError] = useState("");
   const [now, setNow] = useState(() => new Date());
@@ -85,12 +85,13 @@ function Home({ onNavigate }) {
     hour: "numeric",
     minute: "2-digit",
   });
+  const Destination = isStaff ? "div" : "button";
 
   return (
     <section className="home-page">
       <section className="home-hero" aria-labelledby="home-title">
         <div className="home-intro">
-          <p className="home-eyebrow">College of Technology</p>
+          <p className="home-eyebrow">COT • COMLAB ROOM RESERVATION</p>
           <h1 id="home-title">Find a lab for your class.</h1>
           <p className="home-description">
             Check which labs are free, get the best fit for your class size and
@@ -117,7 +118,9 @@ function Home({ onNavigate }) {
         <section className="home-live-card" aria-labelledby="home-live-title">
           <div className="home-live-heading">
             <div>
-              <h2 id="home-live-title"><CampusIcon name="pulse" /> Labs right now</h2>
+              <h2 id="home-live-title">
+                <CampusIcon name="pulse" /> Labs right now
+              </h2>
               <p>Current availability</p>
             </div>
             <div className="home-clock-group">
@@ -225,14 +228,24 @@ function Home({ onNavigate }) {
 
       <section className="home-destinations" aria-label="RoomWatch pages">
         {DESTINATIONS.map(({ key, icon, title, description }) => (
-          <button className="home-destination" type="button" key={key} onClick={() => onNavigate(key)}>
-            <span className="campus-tile-icon"><CampusIcon name={icon} /></span>
+          <Destination
+            className={`home-destination${isStaff ? " home-destination-static" : ""}`}
+            type={isStaff ? undefined : "button"}
+            key={key}
+            onClick={isStaff ? undefined : () => onNavigate(key)}
+            aria-disabled={isStaff ? "true" : undefined}
+          >
+            <span className="campus-tile-icon">
+              <CampusIcon name={icon} />
+            </span>
             <span className="home-destination-copy">
               <strong>{title}</strong>
               <span>{description}</span>
             </span>
-            <span className="destination-arrow"><CampusIcon name="arrow" /></span>
-          </button>
+            <span className="destination-arrow">
+              <CampusIcon name="arrow" />
+            </span>
+          </Destination>
         ))}
       </section>
 

@@ -4,9 +4,19 @@ const PAGE_LINKS = [
   { page: 'requests', label: 'My reservations' },
 ]
 
-function HomeFooter({ onNavigate, variant = 'home' }) {
+const STAFF_PAGE_LINKS = [
+  { page: 'availability', label: 'Availability' },
+  { page: 'requests', label: 'My reservations' },
+  { page: 'reservations', label: 'Approvals' },
+  { page: 'schedules', label: 'Class schedule' },
+  { page: 'staff', label: 'Utilization' },
+  { page: 'accounts', label: 'Accounts' },
+]
+
+function HomeFooter({ onNavigate, variant = 'home', isStaff = false }) {
+  const pageLinks = isStaff ? STAFF_PAGE_LINKS : PAGE_LINKS
   return (
-    <footer className={`home-footer${variant === 'page' ? ' home-footer-page' : ''}`}>
+    <footer className={`home-footer${variant === 'page' ? ' home-footer-page' : ''}${isStaff ? ' home-footer-staff' : ''}`}>
       <div className="home-footer-inner">
         <div className="home-footer-columns">
           <div className="home-footer-brand">
@@ -17,7 +27,7 @@ function HomeFooter({ onNavigate, variant = 'home' }) {
           <nav className="home-footer-column" aria-label="Pages">
             <h2>PAGES</h2>
             <div className="home-footer-links">
-              {PAGE_LINKS.map(({ page, label }) => (
+              {pageLinks.map(({ page, label }) => (
                 <button type="button" key={page} onClick={() => onNavigate(page)}>
                   {label}
                 </button>
@@ -33,7 +43,7 @@ function HomeFooter({ onNavigate, variant = 'home' }) {
 
           <section className="home-footer-column" aria-labelledby="home-footer-help">
             <h2 id="home-footer-help">NEED HELP?</h2>
-            <p>Ask the COT facility staff about your account or a room change.</p>
+            <p>{isStaff ? 'Review approvals and keep laboratory availability up to date.' : 'Ask the COT facility staff about your account or a room change.'}</p>
           </section>
         </div>
 

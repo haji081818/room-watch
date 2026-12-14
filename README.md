@@ -198,17 +198,6 @@ _RoomWatch – Making campus computer laboratory reservations easier, smarter, a
 
 Each group member contributes to the RoomWatch project through development, database management, testing, and documentation.
 
-<<<<<<< HEAD
-| Member                | Contribution                           | Commit Status |
-| --------------------- | -------------------------------------- | ------------- |
-| Jahred Inguito        | Project setup and README documentation | Completed     |
-| Xyril Xian Ogario     | UI/UX and Frontend Setup               | Completed     |
-| Lester Batucan        | UI and Frontend Design                 | Processing    |
-| Edgil Manjac          | To be updated                          | Pending       |
-| Kent Ivan Lubas       | Database Tables Setup                  | Completed     |
-| Alix Supangan         | Groq AI integration                    | Completed     |
-| Mary Antonette Quiros | To be updated                          | Pending       |
-=======
 | Member                | Contribution                                               | Commit Status |
 | --------------------- | -----------------------------------------------------------| ------------- |
 | Jahred Inguito        | Project setup and README documentation                     | Completed     |
@@ -218,4 +207,5 @@ Each group member contributes to the RoomWatch project through development, data
 | Kent Ivan Lubas       | Database Tables Setup                                      | Completed     |
 | Alix Supangan         | AI Implementation - AI-powered room recommendations        | Completed     |
 | Mary Antonette Quiros | Documentation & Tester                                     | Completed     |
->>>>>>> 3cceb00 (Update README.md)
+
+

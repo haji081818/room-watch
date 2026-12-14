@@ -89,7 +89,7 @@ The system will retrieve actual room availability from the database to ensure th
 | Python              | Backend runtime                       |
 | Django + DRF        | Backend API (the middle man)          |
 | MySQL               | Database management                   |
-| Gemini API          | Planned AI recommendation integration |
+| Groq API            | Planned AI recommendation integration |
 | Git & GitHub        | Version control and collaboration     |
 
 ---
@@ -205,5 +205,5 @@ Each group member contributes to the RoomWatch project through development, data
 | Lester Batucan        | UI and Frontend Design                 | Processing    |
 | Edgil Manjac          | To be updated                          | Pending       |
 | Kent Ivan Lubas       | Database Tables Setup                  | Completed     |
-| Alix Supangan         | To be updated                          | Pending       |
+| Alix Supangan         | Groq AI integration                    | Completed     |
 | Mary Antonette Quiros | To be updated                          | Pending       |

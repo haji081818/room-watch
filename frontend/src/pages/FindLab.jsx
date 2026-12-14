@@ -37,6 +37,7 @@ function FindLab({ onNavigate }) {
   const [reservation, setReservation] = useState(null)
   const [requestedRoom, setRequestedRoom] = useState(null)
   const confirmation = useRef(null)
+  const resultsSection = useRef(null)
   const roomCount = result?.rooms.length ?? 0
   const bestRoom = result?.rooms[0]
   const aiRanked = result?.source === 'ai'
@@ -44,6 +45,14 @@ function FindLab({ onNavigate }) {
   useEffect(() => {
     if (requestedRoom) confirmation.current?.focus()
   }, [requestedRoom])
+
+  useEffect(() => {
+    if (!result || loading) return undefined
+    const frame = window.requestAnimationFrame(() => {
+      resultsSection.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    })
+    return () => window.cancelAnimationFrame(frame)
+  }, [result, loading])
 
   const search = async (event) => {
     event.preventDefault()
@@ -104,7 +113,7 @@ function FindLab({ onNavigate }) {
           </div>
         )}
         {result && (
-          <section className="finder-results" aria-labelledby="finder-results-title">
+          <section ref={resultsSection} className="finder-results" aria-labelledby="finder-results-title">
             <div className="finder-results-heading">
               <div role="status">
                 <h2 id="finder-results-title">

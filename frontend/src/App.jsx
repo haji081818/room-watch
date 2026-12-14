@@ -22,7 +22,7 @@ import './MyRequests.css'
 
 const MEMBER_TABS = [['home', 'Home'], ['find', 'Find a lab'], ['availability', 'Availability'], ['requests', 'My reservations']]
 const STAFF_TABS = [
-  ...MEMBER_TABS,
+  ...MEMBER_TABS.filter(([key]) => key !== 'find'),
   ['reservations', 'Approvals'],
   ['schedules', 'Class schedule'],
   ['staff', 'Utilization'],
@@ -77,7 +77,7 @@ function App() {
           </div>
         )}
         {!booting && !user && <Login onLogin={setUser} />}
-        {user && page === 'home' && <Home onNavigate={navigate} />}
+        {user && page === 'home' && <Home onNavigate={navigate} isStaff={isStaff} />}
         {user && page === 'find' && <FindLab onNavigate={navigate} />}
         {user && page === 'availability' && <Availability onNavigate={navigate} />}
         {user && page === 'requests' && (
@@ -92,7 +92,7 @@ function App() {
         {isStaff && page === 'reservations' && <StaffReservations />}
         {isStaff && page === 'accounts' && <StaffAccounts user={user} />}
       </main>
-      {user && <HomeFooter onNavigate={navigate} variant={page === 'home' ? 'home' : 'page'} />}
+      {user && <HomeFooter onNavigate={navigate} variant={page === 'home' ? 'home' : 'page'} isStaff={isStaff} />}
     </>
   )
 }

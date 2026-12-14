@@ -1221,7 +1221,10 @@
   cursor: pointer;
   font: inherit;
   font-size: 0.82rem;
-  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease;
 }
 .schedule-day-filter:hover:not(:disabled) {
   border-color: var(--teal-dim);
@@ -2047,18 +2050,23 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 0.92fr);
   align-items: center;
   align-content: center;
+  min-height: 480px;
   gap: clamp(24px, 4vw, 54px);
   padding: clamp(24px, 4vw, 54px);
   border: 1px solid #304762;
   border-radius: 20px;
   background:
-    linear-gradient(90deg, #132438 10%, rgb(19 36 56 / 88%) 48%, rgb(19 36 56 / 54%)),
-    url('/computer-lab-hd.jpg') center 47% / cover,
+    linear-gradient(
+      90deg,
+      #132438 10%,
+      rgb(19 36 56 / 88%) 48%,
+      rgb(19 36 56 / 54%)
+    ),
+    url("/computer-lab-hd.jpg") center 47% / cover,
     #132438;
 }
 .home-intro {
   min-width: 0;
-  animation: tab-page-enter .35s ease-out both;
 }
 .home-intro h1 {
   max-width: 11ch;
@@ -2068,7 +2076,7 @@
   font-size: clamp(40px, 5vw, 72px);
   font-weight: 700;
   line-height: 1.02;
-  letter-spacing: -.05em;
+  letter-spacing: -0.05em;
   overflow-wrap: anywhere;
 }
 .home-description {
@@ -2102,6 +2110,18 @@
     border-color 160ms ease,
     color 160ms ease;
 }
+.page-content .home-button-primary {
+  border-color: var(--campus-gold);
+  background: var(--campus-gold);
+  color: var(--campus-gold-ink);
+  box-shadow: 0 8px 22px rgb(248 202 113 / 18%);
+}
+.page-content .home-button-primary:not(:disabled):hover {
+  border-color: var(--campus-gold-hover);
+  background: var(--campus-gold-hover);
+  color: var(--campus-gold-ink);
+  box-shadow: 0 10px 26px rgb(255 223 161 / 28%);
+}
 .page-content .home-button-secondary {
   border-color: #99a9bd;
   background: rgb(19 36 56 / 75%);
@@ -2113,11 +2133,13 @@
 }
 .home-live-card {
   min-width: 0;
+  height: 480px;
+  min-height: 0;
+  overflow-y: auto;
   padding: 20px;
   border: 1px solid var(--border);
   border-radius: 16px;
   background: var(--card);
-  animation: tab-page-enter .36s .07s ease-out both;
 }
 .home-live-heading {
   display: flex;
@@ -2136,7 +2158,10 @@
   font-size: 18px;
   font-weight: 600;
 }
-.home-live-heading h2 svg { flex: none; color: var(--success); }
+.home-live-heading h2 svg {
+  flex: none;
+  color: var(--success);
+}
 .home-clock-group {
   display: grid;
   gap: 4px;
@@ -2332,14 +2357,35 @@
   background: var(--card);
   color: var(--text);
   text-align: left;
-  animation: tab-page-enter .36s .1s ease-out both;
-  transition: border-color .16s ease, background-color .16s ease;
+  animation: tab-page-enter 0.36s 0.1s ease-out both;
+  transition:
+    border-color 0.16s ease,
+    background-color 0.16s ease;
 }
-.page-content .home-destination:nth-child(2) { animation-delay: .16s; }
-.page-content .home-destination:nth-child(3) { animation-delay: .22s; }
-.page-content .home-destination:is(:hover, :focus-visible) {
-  border-color: var(--campus-selected-border);
-  background: var(--campus-inset);
+.page-content .home-destination:nth-child(2) {
+  animation-delay: 0.16s;
+}
+.page-content .home-destination:nth-child(3) {
+  animation-delay: 0.22s;
+}
+.page-content .home-destination-static {
+  cursor: default;
+  pointer-events: none;
+}
+.page-content .home-destination-static .destination-arrow {
+  display: none;
+}
+.page-content .home-destination-static:is(:hover, :focus-visible) {
+  border-color: var(--border);
+  background: var(--card);
+}
+.page-content .home-destination-static:is(:hover, :focus-visible) .campus-tile-icon {
+  background: var(--campus-selected);
+  color: var(--campus-selected-text);
+}
+.page-content
+  button.home-destination:not(:disabled):is(:hover, :focus-visible) {
+  border-color: var(--campus-gold);
 }
 .home-destination .campus-tile-icon {
   display: grid;
@@ -2350,16 +2396,22 @@
   background: var(--campus-selected);
   color: var(--campus-selected-text);
 }
+.home-destination:is(:hover, :focus-visible) .campus-tile-icon {
+  background: var(--campus-gold);
+  color: var(--campus-gold-ink);
+}
 .home-destination .destination-arrow {
   position: absolute;
   top: 24px;
   right: 24px;
   color: var(--muted);
-  transition: transform .16s ease, color .16s ease;
+  transition:
+    transform 0.16s ease,
+    color 0.16s ease;
 }
 .home-destination:is(:hover, :focus-visible) .destination-arrow {
   transform: translateX(4px);
-  color: var(--campus-selected-text);
+  color: var(--campus-gold);
 }
 .home-button:focus-visible,
 .home-live-error button:focus-visible {
@@ -2480,10 +2532,10 @@
   transition: color 160ms ease;
 }
 .home-footer-links button:hover {
-  color: #2dd4bf;
+  color: var(--campus-gold);
 }
 .home-footer-links button:focus-visible {
-  outline: 2px solid var(--teal);
+  outline: 2px solid var(--campus-gold);
   outline-offset: 2px;
 }
 .home-footer-bottom {
@@ -2499,6 +2551,7 @@
 }
 @container roomwatch (max-width: 900px) {
   .home-destinations {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
   }
   .home-hero {
@@ -2583,7 +2636,9 @@
   .page-content .home-destination {
     animation: none;
   }
-  .home-destination:is(:hover, :focus-visible) .destination-arrow { transform: none; }
+  .home-destination:is(:hover, :focus-visible) .destination-arrow {
+    transform: none;
+  }
 }
 
 .app-staff {
@@ -2799,7 +2854,10 @@
   font-size: 13px;
   font-weight: 600;
   line-height: 1.2;
-  transition: border-color 160ms ease, background-color 160ms ease, color 160ms ease;
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease,
+    color 160ms ease;
 }
 .staff-button:hover:not(:disabled) {
   border-color: #2dd4bf;
@@ -3073,7 +3131,9 @@
   line-height: 1.5;
   opacity: 1;
   transform: translateY(0);
-  transition: opacity 300ms ease, transform 300ms ease;
+  transition:
+    opacity 300ms ease,
+    transform 300ms ease;
   animation: staff-toast-pop 180ms ease-out;
 }
 .staff-toast-closing {
@@ -3293,7 +3353,10 @@
 }
 .staff-account-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(80px, 0.35fr) auto minmax(170px, auto);
+  grid-template-columns: minmax(0, 1fr) minmax(80px, 0.35fr) auto minmax(
+      170px,
+      auto
+    );
   align-items: center;
   gap: 14px;
   padding: 16px 0;

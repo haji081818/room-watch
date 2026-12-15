@@ -303,22 +303,40 @@ PAST_TIME_ERROR = (
 )
 
 
+# Define the API view for retrieving and creating reservations.
 class ReservationCollectionView(APIView):
     """GET is staff-only; POST creates a reservation for the signed-in user."""
 
+    # Assign additional permissions depending on the HTTP request method.
     def get_permissions(self):
         permissions = super().get_permissions()
+
+        # Restrict GET requests to staff members.
         if self.request.method == 'GET':
             permissions.append(IsStaffRole())
+
         return permissions
 
+    # Retrieve reservation records from the database.
     def get(self, request):
+
+        # Get the requested status filter from the URL query parameters.
         status_filter = request.query_params.get('status', '')
+
+        # Define the accepted reservation statuses.
         allowed = {'pending', 'approved', 'declined', 'cancelled'}
+
+        # Retrieve reservations together with their related user and room data.
         reservations = Reservation.objects.select_related('user', 'room')
+
+        # Filter reservations if the provided status is valid.
         if status_filter in allowed:
             reservations = reservations.filter(status=status_filter)
+
+        # Arrange reservations by requested date and starting time.
         reservations = reservations.order_by('request_date', 'start_time')
+
+        # Return the reservation records as a JSON response.
         return Response({
             'reservations': [
                 services.reservation_row(item) for item in reservations

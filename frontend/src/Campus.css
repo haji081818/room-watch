@@ -108,7 +108,7 @@
 .page-content button:disabled { opacity: .45; cursor: not-allowed; }
 
 .campus-header button:hover,
-.page-content button:not(:disabled):hover { border-color: var(--accent); }
+.page-content button:not(:disabled):hover { border-color: var(--campus-gold-hover); }
 .page-content :is(.campus-primary, .btn-primary, .staff-button-primary) {
   background: var(--campus-gold);
   border-color: var(--campus-gold);
@@ -701,9 +701,65 @@ html:has(.reservation-drawer[open]) { overflow: hidden; }
 .finder-insight-criteria dd { margin: 2px 0 0; font-weight: 700; font-variant-numeric: tabular-nums; }
 .finder-results .campus-room { padding: 16px 20px; }
 .finder-recommendation-reason { margin: 4px 0 0; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
-.finder-confirmation { padding: 14px 18px; }
-.finder-confirmation > svg { color: var(--success); }
-.finder-confirmation > button { margin-inline-start: auto; }
+.finder-confirmation {
+  position: relative;
+  padding: 14px 18px;
+  animation: finder-confirmation-enter 420ms var(--ui-ease) both;
+}
+.finder-confirmation > svg {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 5px;
+  border-radius: 50%;
+  background: var(--success);
+  color: var(--card);
+  stroke-width: 2.6;
+  animation: finder-confirmation-check 500ms var(--ui-ease) 90ms both;
+}
+.finder-confirmation > span {
+  position: relative;
+  z-index: 1;
+  animation: finder-confirmation-copy 380ms ease-out 110ms both;
+}
+.finder-confirmation > button {
+  position: relative;
+  z-index: 1;
+  margin-inline-start: auto;
+  animation: finder-confirmation-action 380ms ease-out 170ms both;
+}
+@keyframes finder-confirmation-enter {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes finder-confirmation-check {
+  0% { opacity: 0; transform: scale(.4) rotate(-15deg); }
+  65% { opacity: 1; transform: scale(1.12) rotate(4deg); }
+  100% { opacity: 1; transform: scale(1) rotate(0); }
+}
+@keyframes finder-confirmation-copy {
+  from { opacity: 0; transform: translateX(-6px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes finder-confirmation-action {
+  from { opacity: 0; transform: translateX(6px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .finder-confirmation { animation: none; }
+  .finder-confirmation > svg { animation: none; }
+  .finder-confirmation > span { animation: none; }
+  .finder-confirmation > button { animation: none; }
+}
 
 @container roomwatch (max-width: 900px) {
   .campus-header-top { gap: 10px 12px; }

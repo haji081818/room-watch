@@ -6,7 +6,6 @@ const PAGE_LINKS = [
 
 const STAFF_PAGE_LINKS = [
   { page: 'availability', label: 'Availability' },
-  { page: 'requests', label: 'My reservations' },
   { page: 'reservations', label: 'Approvals' },
   { page: 'schedules', label: 'Class schedule' },
   { page: 'staff', label: 'Utilization' },

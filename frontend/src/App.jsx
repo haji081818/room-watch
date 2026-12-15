@@ -22,7 +22,7 @@ import './MyRequests.css'
 
 const MEMBER_TABS = [['home', 'Home'], ['find', 'Find a lab'], ['availability', 'Availability'], ['requests', 'My reservations']]
 const STAFF_TABS = [
-  ...MEMBER_TABS.filter(([key]) => key !== 'find'),
+  ...MEMBER_TABS.filter(([key]) => key !== 'find' && key !== 'requests'),
   ['reservations', 'Approvals'],
   ['schedules', 'Class schedule'],
   ['staff', 'Utilization'],

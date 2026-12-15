@@ -101,7 +101,8 @@ function Home({ onNavigate, isStaff = false }) {
             <button
               className="home-button home-button-primary"
               type="button"
-              onClick={() => onNavigate("find")}
+              onClick={isStaff ? undefined : () => onNavigate("find")}
+              disabled={isStaff}
             >
               Find a room <CampusIcon name="arrow" />
             </button>

@@ -202,7 +202,7 @@
   color: var(--danger);
 }
 .my-requests-page :is(.request-row-btn-cancel, .request-row-icon-btn):hover {
-  border-color: var(--danger);
+  border-color: var(--campus-gold-hover);
   background: color-mix(in srgb, var(--danger) 8%, var(--card));
 }
 .my-requests-page .request-row-icon-btn {

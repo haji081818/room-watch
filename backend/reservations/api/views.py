@@ -181,9 +181,12 @@ RECOMMENDATION_TIME_ERROR = (
 
 
 def ai_rank_rooms(options, students):
-    """Rank only rooms already verified as available by Django."""
+    """Rank only rooms already verified as available by Django.
+
+    Returns (ranked_rooms, used_ai).
+    """
     if not options:
-        return options
+        return options, False
 
     messages = [
         {
@@ -218,20 +221,27 @@ def ai_rank_rooms(options, students):
     try:
         content = call_ai(messages, temperature=0.2)
         result = json.loads(content)
-        recommendations = result['recommendations']
+        if not isinstance(result, dict):
+            return options, False
 
+        recommendations = result.get('recommendations')
         if not isinstance(recommendations, list):
-            return options
+            return options, False
 
         original_ids = [room['id'] for room in options]
-        returned_ids = [item['id'] for item in recommendations]
+        returned_ids = [
+            item['id']
+            for item in recommendations
+            if isinstance(item, dict) and 'id' in item
+        ]
 
         if (
             len(returned_ids) != len(original_ids)
+            or len(returned_ids) != len(recommendations)
             or set(returned_ids) != set(original_ids)
             or len(set(returned_ids)) != len(returned_ids)
         ):
-            return options
+            return options, False
 
         room_lookup = {room['id']: room for room in options}
         ranked = []
@@ -245,10 +255,10 @@ def ai_rank_rooms(options, students):
 
             ranked.append(room)
 
-        return ranked
+        return ranked, True
 
     except Exception:
-        return options
+        return options, False
 
 
 class RecommendationsView(APIView):
@@ -285,12 +295,11 @@ class RecommendationsView(APIView):
         if not options:
             return Response({'rooms': [], 'source': 'rules'})
 
-        ranked_options = ai_rank_rooms(options, students)
-        source = 'ai' if ranked_options != options else 'rules'
+        ranked_options, used_ai = ai_rank_rooms(options, students)
 
         return Response({
             'rooms': ranked_options,
-            'source': source,
+            'source': 'ai' if used_ai else 'rules',
         })
 
 

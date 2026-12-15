@@ -89,7 +89,7 @@ The system will retrieve actual room availability from the database to ensure th
 | Python              | Backend runtime                       |
 | Django + DRF        | Backend API (the middle man)          |
 | MySQL               | Database management                   |
-| Gemini API          | Planned AI recommendation integration |
+| Groq API            | Planned AI recommendation integration |
 | Git & GitHub        | Version control and collaboration     |
 
 ---
@@ -119,11 +119,11 @@ RoomWatch/
 
 **Current Phase:** Frontend and API development
 
-RoomWatch's backend is a Django REST API that serves the React frontend and talks to MySQL — Django is the middle man of the system. Students and faculty can sign in, check lab availability, and request and cancel reservations. Staff can approve requests, manage lab schedules and room maintenance status, oversee user accounts, and view the dashboard.
+RoomWatch's backend is a Django REST API that serves the React frontend and communicates with MySQL. Django acts as the middleman of the system. Students and faculty can sign in, check lab availability, and request or cancel reservations. Staff can approve requests, manage lab schedules and room maintenance status, oversee user accounts, and view the dashboard.
 
-The Express backend has been fully removed; Django is the only backend.
+The Express backend has been fully removed. Django is now the system's only backend.
 
-The recommendation endpoint ranks available labs using capacity and schedule fit. AI ranking is not connected yet.
+The recommendation endpoint filters available labs based on capacity and schedule availability, then uses AI to rank eligible rooms and provide recommendation explanations.
 
 ---
 
@@ -198,12 +198,14 @@ _RoomWatch – Making campus computer laboratory reservations easier, smarter, a
 
 Each group member contributes to the RoomWatch project through development, database management, testing, and documentation.
 
-| Member                | Contribution                           | Commit Status |
-| --------------------- | -------------------------------------- | ------------- |
-| Jahred Inguito        | Project setup and README documentation | Completed     |
-| Xyril Xian Ogario     | UI/UX and Frontend Setup               | Completed     |
-| Lester Batucan        | UI and Frontend Design                 | Processing    |
-| Edgil Manjac          | To be updated                          | Pending       |
-| Kent Ivan Lubas       | Database Tables Setup                  | Completed     |
-| Alix Supangan         | To be updated                          | Pending       |
-| Mary Antonette Quiros | To be updated                          | Pending       |
+| Member                | Contribution                                               | Commit Status |
+| --------------------- | -----------------------------------------------------------| ------------- |
+| Jahred Inguito        | Project setup and README documentation                     | Completed     |
+| Xyril Xian Ogario     | UI/UX and Frontend Setup                                   | Completed     |
+| Lester Batucan        | Frontend Development and UI Implementation                 | Completed     |
+| Edgil Manjac          | Backend Development - Django API and server-side logic     | Completed     |
+| Kent Ivan Lubas       | Database Tables Setup                                      | Completed     |
+| Alix Supangan         | AI Implementation - AI-powered room recommendations        | Completed     |
+| Mary Antonette Quiros | Documentation & Tester                                     | Completed     |
+
+
